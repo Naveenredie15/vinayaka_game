@@ -296,31 +296,73 @@ class Game3D {
   // Collectibles & Obstacles Spawner
   // -------------------------------------------------------------
   createModakMesh() {
-    // 3D Golden Modak
+    // 3D Boondi Laddu — round, grainy orange ball with nut bits
     const group = new THREE.Group();
+    const cy = 0.45;      // centre height
+    const R = 0.42;       // laddu radius
 
-    // Modak tear-drop shape
-    const geom = new THREE.ConeGeometry(0.45, 0.75, 12);
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xffb700,
-      roughness: 0.25,
-      metalness: 0.8,
-      emissive: 0xff8800,
-      emissiveIntensity: 0.25
+    // Core ball
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xf0891a, roughness: 0.75, metalness: 0.05,
+      emissive: 0x7a3600, emissiveIntensity: 0.25
     });
-    const cone = new THREE.Mesh(geom, mat);
-    cone.position.y = 0.4;
-    cone.castShadow = true;
-    this.applyWorldCurve(mat);
-    group.add(cone);
+    this.applyWorldCurve(coreMat);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 16), coreMat);
+    core.position.y = cy;
+    core.castShadow = true;
+    group.add(core);
+
+    // Boondi granules — small bumps covering the surface (two orange tones)
+    const boondiMats = [
+      new THREE.MeshStandardMaterial({ color: 0xf6a02a, roughness: 0.8, emissive: 0x5c2900, emissiveIntensity: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: 0xe07414, roughness: 0.85, emissive: 0x4a2000, emissiveIntensity: 0.2 })
+    ];
+    boondiMats.forEach(m => this.applyWorldCurve(m));
+    const grainGeom = new THREE.SphereGeometry(0.06, 6, 6);
+    const GRAINS = 70;
+    for (let i = 0; i < GRAINS; i++) {
+      // even-ish distribution over the sphere (golden-angle spiral)
+      const t = (i + 0.5) / GRAINS;
+      const phi = Math.acos(1 - 2 * t);
+      const theta = i * 2.399963; // golden angle
+      const nx = Math.sin(phi) * Math.cos(theta);
+      const ny = Math.cos(phi);
+      const nz = Math.sin(phi) * Math.sin(theta);
+      const g = new THREE.Mesh(grainGeom, boondiMats[i % 2]);
+      g.position.set(nx * R, cy + ny * R, nz * R);
+      group.add(g);
+    }
+
+    // Nut bits — pistachio (green), almond sliver (cream), raisin (brown)
+    const nutSpecs = [
+      { color: 0x8fae3c, count: 4, s: [0.09, 0.05, 0.06] }, // pistachio
+      { color: 0xe8d9a8, count: 3, s: [0.12, 0.04, 0.05] }, // almond sliver
+      { color: 0x7a3d1f, count: 2, s: [0.07, 0.07, 0.07] }  // raisin
+    ];
+    let seed = 1;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    nutSpecs.forEach(spec => {
+      const nutMat = new THREE.MeshStandardMaterial({ color: spec.color, roughness: 0.6 });
+      this.applyWorldCurve(nutMat);
+      for (let n = 0; n < spec.count; n++) {
+        const phi = Math.acos(1 - 2 * rnd());
+        const theta = rnd() * Math.PI * 2;
+        const nx = Math.sin(phi) * Math.cos(theta);
+        const ny = Math.cos(phi);
+        const nz = Math.sin(phi) * Math.sin(theta);
+        const nut = new THREE.Mesh(new THREE.BoxGeometry(spec.s[0], spec.s[1], spec.s[2]), nutMat);
+        nut.position.set(nx * (R + 0.02), cy + ny * (R + 0.02), nz * (R + 0.02));
+        nut.lookAt(0, cy, 0);
+        group.add(nut);
+      }
+    });
 
     // Sparkle halo ring
-    const ringGeom = new THREE.TorusGeometry(0.55, 0.04, 8, 24);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe680, transparent: true, opacity: 0.6 });
     this.applyWorldCurve(ringMat);
-    const ring = new THREE.Mesh(ringGeom, ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.04, 8, 24), ringMat);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.35;
+    ring.position.y = cy;
     group.add(ring);
 
     return group;
@@ -353,18 +395,54 @@ class Game3D {
       group.add(flowers);
 
     } else {
-      // Roadblock barricade with chevron pattern
-      const geom = new THREE.BoxGeometry(2.0, 0.9, 0.4);
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0xee5522,
-        roughness: 0.5,
-        metalness: 0.2
+      // Rubber speed breaker — low rounded ridge, alternating yellow/black
+      const r = 0.34;              // bump height / radius
+      const totalLen = 3.4;        // spans a lane across X
+      const segCount = 7;          // alternating colour segments
+      const segLen = totalLen / segCount;
+
+      const yellowMat = new THREE.MeshStandardMaterial({
+        color: 0xf4c20d, roughness: 0.55, metalness: 0.15,
+        emissive: 0x3a2a00, emissiveIntensity: 0.25
       });
-      this.applyWorldCurve(mat);
-      const barrier = new THREE.Mesh(geom, mat);
-      barrier.position.y = 0.45;
-      barrier.castShadow = true;
-      group.add(barrier);
+      const blackMat = new THREE.MeshStandardMaterial({
+        color: 0x181818, roughness: 0.85, metalness: 0.1
+      });
+      const boltMat = new THREE.MeshStandardMaterial({
+        color: 0x555555, roughness: 0.35, metalness: 0.9
+      });
+      this.applyWorldCurve(yellowMat);
+      this.applyWorldCurve(blackMat);
+      this.applyWorldCurve(boltMat);
+
+      // Half-buried cylinder segments (bottom half hidden under road) = rounded ridge
+      for (let s = 0; s < segCount; s++) {
+        const geom = new THREE.CylinderGeometry(r, r, segLen * 0.98, 20);
+        geom.rotateZ(Math.PI / 2); // lay axis along X
+        const seg = new THREE.Mesh(geom, s % 2 === 0 ? yellowMat : blackMat);
+        seg.position.set(-totalLen / 2 + segLen * (s + 0.5), 0.02, 0);
+        seg.castShadow = true;
+        seg.receiveShadow = true;
+        group.add(seg);
+      }
+
+      // Rounded black end ramps
+      [-1, 1].forEach(dir => {
+        const capGeom = new THREE.SphereGeometry(r, 16, 12);
+        const cap = new THREE.Mesh(capGeom, blackMat);
+        cap.scale.set(1.1, 1, 1);
+        cap.position.set(dir * (totalLen / 2 - 0.02), 0.02, 0);
+        cap.castShadow = true;
+        group.add(cap);
+      });
+
+      // Reflective bolt caps along the crest at segment seams
+      for (let b = 0; b <= segCount; b++) {
+        const boltGeom = new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10);
+        const bolt = new THREE.Mesh(boltGeom, boltMat);
+        bolt.position.set(-totalLen / 2 + segLen * b, r - 0.02, 0.06);
+        group.add(bolt);
+      }
     }
 
     return group;
@@ -381,7 +459,7 @@ class Game3D {
 
       if (isObstacle) {
         // Spawn Roadblock / Flower Crate
-        const obs = this.createObstacleMesh(Math.random() > 0.5 ? 'crate' : 'barrier');
+        const obs = this.createObstacleMesh('speedbreaker');
         obs.position.set(laneX, 0, this.spawnZ);
         obs.userData = { lane: laneIdx, radius: 0.9, hit: false };
         this.scene.add(obs);
@@ -392,7 +470,7 @@ class Game3D {
         for (let k = 0; k < count; k++) {
           const modak = this.createModakMesh();
           const zPos = this.spawnZ - k * 3.5;
-          modak.position.set(laneX, 0.1, zPos);
+          modak.position.set(laneX, 0.95, zPos);
           modak.userData = { lane: laneIdx, radius: 0.8, collected: false };
           this.scene.add(modak);
           this.collectibles.push(modak);
