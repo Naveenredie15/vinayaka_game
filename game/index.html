@@ -37,6 +37,7 @@
           <div id="val-joy-bar"></div>
         </div>
       </div>
+      <button id="btn-pause-toggle" style="background:none;border:none;cursor:pointer;font-size:18px;margin-left:8px;" title="Pause Game">⏸️</button>
       <button id="btn-audio-toggle" style="background:none;border:none;cursor:pointer;font-size:18px;margin-left:6px;" title="Toggle Sound">🔊</button>
     </div>
   </div>
@@ -62,6 +63,18 @@
         <span>📱 <b>Mobile:</b> Swipe left/right or tap screen buttons</span>
       </div>
       <button class="btn" id="btn-start-3d">START 3D YATRA</button>
+    </div>
+  </div>
+
+  <!-- Pause Modal Overlay -->
+  <div class="modal-overlay" id="modal-pause-3d" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-title">GAME PAUSED</div>
+      <div class="modal-sub">Festival Break</div>
+      <div class="modal-desc">
+        Lord Ganesha's tractor is resting. Click Resume or press Space / P to continue the celebration!
+      </div>
+      <button class="btn" id="btn-resume-3d">RESUME YATRA</button>
     </div>
   </div>
 

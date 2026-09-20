@@ -411,6 +411,11 @@ class Game3D {
         }
       }
 
+      if (e.code === 'KeyP' || e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+        this.togglePause();
+        return;
+      }
+
       if (this.state !== 'PLAYING' && this.state !== 'WOBBLE') return;
 
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
@@ -452,13 +457,41 @@ class Game3D {
     document.getElementById('btn-right')?.addEventListener('click', () => this.moveLane(1));
     document.getElementById('btn-boost')?.addEventListener('click', () => this.boost());
     document.getElementById('btn-start-3d')?.addEventListener('click', () => this.startGame());
-    document.getElementById('btn-restart-3d')?.addEventListener('click', () => this.startGame());
+     document.getElementById('btn-restart-3d')?.addEventListener('click', () => this.startGame());
+    document.getElementById('btn-pause-toggle')?.addEventListener('click', () => this.togglePause());
+    document.getElementById('btn-resume-3d')?.addEventListener('click', () => this.resumeGame());
     document.getElementById('btn-audio-toggle')?.addEventListener('click', () => {
       if (typeof SFX !== 'undefined') {
         const muted = SFX.toggleMute();
         document.getElementById('btn-audio-toggle').textContent = muted ? '🔇' : '🔊';
       }
     });
+  }
+
+  togglePause() {
+    if (this.state === 'PLAYING' || this.state === 'WOBBLE') {
+      this.pauseGame();
+    } else if (this.state === 'PAUSED') {
+      this.resumeGame();
+    }
+  }
+
+  pauseGame() {
+    this.previousState = this.state;
+    this.state = 'PAUSED';
+    const pauseModal = document.getElementById('modal-pause-3d');
+    if (pauseModal) pauseModal.style.display = 'flex';
+    const pauseBtn = document.getElementById('btn-pause-toggle');
+    if (pauseBtn) pauseBtn.textContent = '▶️';
+  }
+
+  resumeGame() {
+    this.state = this.previousState || 'PLAYING';
+    const pauseModal = document.getElementById('modal-pause-3d');
+    if (pauseModal) pauseModal.style.display = 'none';
+    const pauseBtn = document.getElementById('btn-pause-toggle');
+    if (pauseBtn) pauseBtn.textContent = '⏸️';
+    this.clock.getDelta(); // flush frame time so tractor does not teleport
   }
 
   moveLane(dir) {
@@ -513,7 +546,10 @@ class Game3D {
 
     // Hide modals
     document.getElementById('modal-title-3d').style.display = 'none';
+    document.getElementById('modal-pause-3d').style.display = 'none';
     document.getElementById('modal-gameover-3d').style.display = 'none';
+    const pauseBtn = document.getElementById('btn-pause-toggle');
+    if (pauseBtn) pauseBtn.textContent = '⏸️';
     document.getElementById('hud-3d').style.display = 'flex';
     document.getElementById('mobile-controls-3d').style.display = 'flex';
 
@@ -527,12 +563,14 @@ class Game3D {
   showTitleScreen() {
     this.state = 'TITLE';
     document.getElementById('modal-title-3d').style.display = 'flex';
+    document.getElementById('modal-pause-3d').style.display = 'none';
     document.getElementById('hud-3d').style.display = 'none';
     document.getElementById('modal-gameover-3d').style.display = 'none';
   }
 
   gameOver() {
     this.state = 'GAMEOVER';
+    document.getElementById('modal-pause-3d').style.display = 'none';
     if (typeof SFX !== 'undefined') SFX.hit();
 
     const high = parseInt(localStorage.getItem('vr_high_score') || '0', 10);
