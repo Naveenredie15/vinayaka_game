@@ -155,8 +155,11 @@ function makeProcession(cfg){
   S.render = ()=>{
     ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
     applyShake();
+    // 2D festival-street strip (tiles + scrolls) takes priority when present
+    if(cfg.bgImage && drawScrollImage(cfg.bgImage, S.scroll*0.55)){
+      groundShadow();
     // full-scene scrolling backdrop from the Act's background sheet
-    if(cfg.bgKey && drawScrollBG(cfg.bgKey, cfg.bgP[0], cfg.bgP[1], S.scroll*0.55)){
+    } else if(cfg.bgKey && drawScrollBG(cfg.bgKey, cfg.bgP[0], cfg.bgP[1], S.scroll*0.55)){
       groundShadow();
     } else if(cfg.bg==='river'){
       drawSky(cfg.pal.top,cfg.pal.bot);
@@ -265,17 +268,38 @@ function makeProcession(cfg){
 }
 function safeTop(){ return 0; }
 
-// draw procession with a depth scale
+// draw procession with a depth scale.
+// Prefers the two-frame photo sprite (running walk-cycle); falls back to procedural art.
 function drawProcessionScaled(px, gy, low, t, s, big){
+  if(drawProcessionSprite(px, gy, low, t, s)) return;
   ctx.save(); ctx.translate(px,gy); ctx.scale(s,s); ctx.translate(-px,-gy);
   drawProcession(px, gy, low, t, {big});
   ctx.restore();
 }
 
+// animate the palanquin procession from a 12-frame walk-cycle.
+const PROC_FPS = 10, PROC_N = 8;                    // 8-frame walk cycle (~0.8s)
+function drawProcessionSprite(px, gy, low, t, s){
+  const idx = Math.floor(t*PROC_FPS) % PROC_N;
+  const img = sprite('proc'+idx); if(!img) return false;
+  const ratio = img.naturalWidth / img.naturalHeight;
+  const baseH = VH*0.44;                            // palanquin+idol height
+  const h = baseH*s, w = h*ratio;
+  const bounce = Math.abs(Math.sin(t*PROC_FPS*0.5*Math.PI))*3; // small hop; legs carry the motion
+  const sy = low ? 0.80 : 1;                        // crouch squash when lowering
+  ctx.save();
+  ctx.translate(px, gy - bounce*s);                // feet anchored at gy
+  ctx.scale(1, sy);
+  ctx.drawImage(img, -w*0.5, -h, w, h);            // anchor bottom-centre on the palanquin
+  ctx.restore();
+  return true;
+}
+
 /* ---------------- Act 1 registration ---------------- */
 Scenes.act1 = makeProcession({
   pal: PAL.street, bg:'street', big:false, targetDist: 3600,
-  bgKey:'bg1', bgP:[1,0],                 // "main street route" panel
+  bgImage:'street2d',                      // 2D festival-street side-scroller strip
+  bgKey:'bg1', bgP:[1,0],                 // "main street route" panel (fallback)
   title:'Act 1 · Bring Bappa Home', subtitle:'Carry Ganesha safely to the mandapam',
   destName:'Mandapam', forkLabels:['Old Street','Main Road'],
   arriveScene:'act2', arriveTitle:'Reached the Mandapam!',

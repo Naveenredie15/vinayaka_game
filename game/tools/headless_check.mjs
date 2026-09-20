@@ -34,7 +34,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 
 const files = ['config.js','utils.js','assets.js','atlas.js','world.js','art.js',
-               'act1.js','act2.js','act3.js','act4.js','game.js'];
+               'audio.js','run.js','gameover.js','game.js'];
 const hook = `\n;globalThis.__t={get CUR(){return CUR},get CURNAME(){return CURNAME},get RUN(){return RUN},
   goScene, get Scenes(){return Scenes}, get sceneT(){return sceneT}, set sceneT(v){sceneT=v},
   get uiButtons(){return uiButtons}, hitBtns};`;
@@ -45,51 +45,38 @@ const T = sandbox.__t;
 let frames=0;
 function step(dt=0.016){ if(T.CUR){ T.CUR.update&&T.CUR.update(dt); T.CUR.render&&T.CUR.render(); } frames++; }
 function drive(){
-  T.goScene('menu'); for(let i=0;i<30;i++) step();
+  // menu (+ mute toggle + help round-trip)
+  T.goScene('menu'); for(let i=0;i<20;i++) step();
+  T.goScene('help');  for(let i=0;i<5;i++) step();
+  T.goScene('menu');  for(let i=0;i<5;i++) step();
+  if(T.uiButtons.length) T.uiButtons[0].fn();   // PLAY -> run
 
-  // Act 1 procession
-  T.goScene('act1');
-  for(let i=0;i<600;i++){
-    if(i===40) T.CUR.onKey('ArrowUp',true);
-    if(i===80) T.CUR.onKey('ArrowDown',true);
-    if(i%50===0){ T.CUR.onKey('Space',true); } if(i%50===25){ T.CUR.onKey('Space',false); }
-    if(i%70===0 && T.CUR.onSwipe) T.CUR.onSwipe(i%140===0?'up':'down');
-    if(T.CUR.onPointer && i%90===0){ T.CUR.onPointer('down', 900, 400); T.CUR.onPointer('up',900,400); }
-    if(T.CUR.onTap && i%110===0) T.CUR.onTap(200,240);
+  if(T.CURNAME!=='run') T.goScene('run');
+  T.CUR.onTap(270, 480);                        // dismiss intro
+  // drive the runner: swipe lanes, hop, duck, hold LOWER, tap moves
+  for(let i=0;i<500;i++){
+    if(i%17===0 && T.CUR.onSwipe) T.CUR.onSwipe(['left','right','up','down'][i%4]);
+    if(i%23===0){ T.CUR.onKey('ArrowLeft',true); T.CUR.onKey('ArrowLeft',false); }
+    if(i%29===0){ T.CUR.onKey('ArrowDown',true); }  if(i%29===12){ T.CUR.onKey('ArrowDown',false); }
+    if(i%13===0 && T.CUR.onTap) T.CUR.onTap(270, 400);
+    if(T.CUR.onPointer && i%40===0){ T.CUR.onPointer('down', 480, 900); T.CUR.onPointer('up',480,900); }
     step(0.03);
-    if(T.CURNAME!=='act1') break;   // arrived -> act2
+    if(T.CURNAME!=='run') break;                // wobbled out -> gameover
   }
-  if(T.CURNAME!=='act2') T.goScene('act2');
 
-  // Act 2 decorate + puja
-  T.CUR.onTap(0,0);                          // intro -> decorate
-  for(let k=0;k<14;k++){ T.CUR.onTap(400,300); step(); }  // place all
-  // ready -> begin puja (first button)
-  if(T.uiButtons && T.uiButtons.length) T.uiButtons[0].fn();
-  for(let i=0;i<400;i++) step(0.03);         // puja timeline -> end
-  if(T.uiButtons && T.uiButtons.length) T.uiButtons[0].fn(); // Continue -> act3
+  // force a death path if we survived, to exercise die() -> gameover
+  if(T.CURNAME==='run'){ T.RUN.balance = 4;
+    for(let i=0;i<400 && T.CURNAME==='run'; i++) step(0.03); }
+  if(T.CURNAME!=='gameover') T.goScene('gameover');
 
-  if(T.CURNAME!=='act3') T.goScene('act3');
-  // Act 3 auction: start, bid a few times, resolve, celebrate
-  T.CUR.onTap(0,0);                          // intro -> auction
-  for(let i=0;i<12;i++){ // bid/stop loop with npc thinking
-    if(T.uiButtons.length) T.uiButtons[0].fn(); // BID
-    for(let j=0;j<40;j++) step(0.03);        // let NPC respond
-    if(T.CUR && T.CUR.phase==='result') break;
-  }
-  // reach result; click through to celebrate
-  for(const b of (T.uiButtons||[])) { b.fn(); break; }
-  for(let i=0;i<60;i++){ T.CUR.onTap(400,300); step(); } // pump energy -> morya
-  for(let i=0;i<60;i++) step();
-  if(T.uiButtons.length) T.uiButtons[T.uiButtons.length-1].fn(); // Continue -> act4
-
-  if(T.CURNAME!=='act4') T.goScene('act4');
-  for(let i=0;i<400;i++){ if(i%50===0)T.CUR.onKey('Space',true); step(0.05);
-    if(T.CURNAME!=='act4') break; }
-  if(T.CURNAME!=='visarjan') T.goScene('visarjan');
-  for(let i=0;i<300;i++) step(0.05);         // full visarjan cinematic
-  // play again button
-  if(T.uiButtons.length) T.uiButtons[0].fn();
+  // score card: render, then Play Again -> run, then Home -> menu
+  for(let i=0;i<10;i++) step();
+  const playAgain = (T.uiButtons||[])[1];
+  if(playAgain) playAgain.fn();
+  if(T.CURNAME==='run'){ for(let i=0;i<10;i++) step(); }
+  T.goScene('gameover'); for(let i=0;i<5;i++) step();
+  const home = (T.uiButtons||[])[2];
+  if(home) home.fn();
 }
 try{
   drive();

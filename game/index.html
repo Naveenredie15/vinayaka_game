@@ -4,27 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a1140">
-<title>Vinayaka Run — Ganesh Festival Adventure</title>
+<title>Vinayaka 3D Tractor Run — Ganesh Festival Adventure</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="wrap">
-  <canvas id="game"></canvas>
-  <div class="toast" id="toast"></div>
-  <div id="loading">Loading festival…</div>
+
+<!-- 3D WebGL Game Container -->
+<div id="game3d-container">
+  <canvas id="game3d-canvas"></canvas>
+
+  <!-- Modern 3D HUD -->
+  <div id="hud-3d" style="display:none;">
+    <div class="hud-card">
+      <div>
+        <div class="hud-stat-label">Distance / Score</div>
+        <div class="hud-stat-val" id="val-score">0</div>
+      </div>
+    </div>
+
+    <div class="hud-card">
+      <span style="font-size:20px;">🟡</span>
+      <div>
+        <div class="hud-stat-label">Laddus</div>
+        <div class="hud-stat-val gold" id="val-laddus">0</div>
+      </div>
+    </div>
+
+    <div class="hud-card">
+      <div class="joy-meter-wrap">
+        <div class="hud-stat-label">Bappa Joy</div>
+        <div class="joy-meter-bg">
+          <div id="val-joy-bar"></div>
+        </div>
+      </div>
+      <button id="btn-audio-toggle" style="background:none;border:none;cursor:pointer;font-size:18px;margin-left:6px;" title="Toggle Sound">🔊</button>
+    </div>
+  </div>
+
+  <!-- Mobile On-Screen Controls -->
+  <div id="mobile-controls-3d">
+    <div class="ctrl-btn" id="btn-left" aria-label="Steer Left">◀</div>
+    <div class="ctrl-btn boost" id="btn-boost">🚀 BOOST</div>
+    <div class="ctrl-btn" id="btn-right" aria-label="Steer Right">▶</div>
+  </div>
+
+  <!-- Title / Start Screen Modal -->
+  <div class="modal-overlay" id="modal-title-3d" style="display:flex;">
+    <div class="modal-box">
+      <div class="modal-title">GANAPATI BAPPA MORYA!</div>
+      <div class="modal-sub">3D Festive Tractor Yatra</div>
+      <div class="modal-desc">
+        Drive Lord Ganesha safely through the wide festive avenue. Collect golden laddus, dodge roadblock obstacles, and keep the celebration spirit high!
+      </div>
+      <div class="controls-hint">
+        <span>🎮 <b>Steer:</b> Left / Right Arrows or <b>A</b> / <b>D</b></span>
+        <span>🚀 <b>Boost:</b> <b>Space</b> or Up Arrow</span>
+        <span>📱 <b>Mobile:</b> Swipe left/right or tap screen buttons</span>
+      </div>
+      <button class="btn" id="btn-start-3d">START 3D YATRA</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Celebration Modal -->
+  <div class="modal-overlay" id="modal-gameover-3d" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-title">YATRA COMPLETED!</div>
+      <div class="modal-sub">Celebration of Bappa</div>
+      <div class="stats">
+        <div class="stat">
+          <div class="k">Festival Score</div>
+          <div class="v" id="go-final-score">0</div>
+        </div>
+        <div class="stat">
+          <div class="k">Laddus Collected</div>
+          <div class="v gold" id="go-final-laddus">0</div>
+        </div>
+        <div class="stat wide best">
+          <div class="k">Best Yatra High Score</div>
+          <div class="v" id="go-high-score">0</div>
+        </div>
+      </div>
+      <button class="btn" id="btn-restart-3d">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div id="loading">Loading 3D Festival Avenue…</div>
 </div>
 
-<!-- classic scripts, loaded in order; game.js boots last -->
-<script src="js/config.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/atlas.js"></script>
-<script src="js/world.js"></script>
-<script src="js/art.js"></script>
-<script src="js/act1.js"></script>
-<script src="js/act2.js"></script>
-<script src="js/act3.js"></script>
-<script src="js/act4.js"></script>
-<script src="js/game.js"></script>
+<!-- Import Map for Three.js and Addons -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "./js/lib/three.module.js",
+    "three/addons/": "./js/lib/"
+  }
+}
+</script>
+
+<!-- Audio SFX Engine -->
+<script src="js/audio.js"></script>
+
+<!-- 3D Game Entrypoint -->
+<script type="module" src="js/game3d.js"></script>
 </body>
 </html>
