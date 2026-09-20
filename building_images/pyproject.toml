@@ -1,0 +1,12 @@
+[tool.poetry]
+# Asset-tooling only (image slicing). The game itself is frontend JS (see package.json).
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.11"
+pillow = "^11.0"
+numpy = "^2.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

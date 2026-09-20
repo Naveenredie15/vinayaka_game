@@ -1,0 +1,9 @@
+ganesha: 8 items
+   ganesha_run1  x[8:103] w=95
+   ganesha_run2  x[103:198] w=95
+   ganesha_run3  x[198:292] w=94
+   ganesha_jump  x[292:387] w=95
+   ganesha_slide  x[387:482] w=95
+   ganesha_collect  x[482:576] w=94
+   ganesha_hit  x[576:671] w=95
+   ganesha_idle  x[671:766] w=95
