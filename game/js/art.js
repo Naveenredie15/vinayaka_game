@@ -95,6 +95,33 @@ function drawCoverBG(key, col, row){
   ctx.drawImage(p.img, p.sx,p.sy,p.sw,p.sh, (VW-dw)/2,(VH-dh)/2, dw,dh);
   return true;
 }
+// draw a whole single-frame image scaled to COVER the screen (static backdrops)
+function drawCoverImage(name){
+  const img = sprite(name); if(!img) return false;
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const s = Math.max(VW/iw, VH/ih), dw = iw*s, dh = ih*s;
+  ctx.drawImage(img, 0,0,iw,ih, (VW-dw)/2,(VH-dh)/2, dw,dh);
+  return true;
+}
+// tile a full-height 2D strip horizontally and scroll it (side-scroller backdrops).
+// Mirror-tiles (flips every other copy) so edges always meet seamlessly, even
+// when the source image's left/right ends don't line up.
+function drawScrollImage(name, scroll){
+  const img = sprite(name); if(!img) return false;
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const dh = VH, dw = iw*(VH/ih);
+  const k0 = Math.floor(scroll/dw);           // leftmost tile covering the screen
+  for(let k=k0; ; k++){
+    const x = k*dw - scroll;
+    if(x >= VW) break;
+    const flip = (((k%2)+2)%2) === 1;         // absolute parity → stable across frames
+    ctx.save();
+    if(flip){ ctx.translate(x+dw, 0); ctx.scale(-1,1); ctx.drawImage(img, 0,0,iw,ih, 0,0, dw,dh); }
+    else    { ctx.drawImage(img, 0,0,iw,ih, x,0, dw,dh); }
+    ctx.restore();
+  }
+  return true;
+}
 function groundShadow(){
   ctx.save(); ctx.globalAlpha=0.18; ctx.fillStyle='#000';
   ctx.fillRect(0, CFG.groundY+18, VW, VH-CFG.groundY-18); ctx.restore();
@@ -196,3 +223,114 @@ const PAL = {
   dusk:{top:'#3a2168', bot:'#a24d7a'},
   river:{top:'#123a5c', bot:'#e0975a'},
 };
+
+/* ================================================================
+   PORTRAIT stage helpers (added for the endless festival runner)
+   ================================================================ */
+
+// map the 540x960 design stage into the (letterboxed) device canvas
+function stageTransform(){ ctx.setTransform(dpr*scale, 0, 0, dpr*scale, dpr*ox, dpr*oy); }
+
+// Start a frame: clear the whole device canvas (dark gutters) then set
+// the letterboxed design transform so everything draws in VW x VH units.
+function beginFrame(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle = '#0a0616';
+  ctx.fillRect(0, 0, canvas.width/dpr, canvas.height/dpr);
+  stageTransform();
+}
+
+/* ---------- perspective lane geometry (3-lane road) ----------
+   depth d: 0 = far horizon, 1 = player line. */
+function depthY(d){ return VH*CFG.horizonY + (VH*CFG.playerY - VH*CFG.horizonY)*d; }
+function roadHalfPx(d){ return (VW*CFG.roadTopW + (VW*CFG.roadBotW - VW*CFG.roadTopW)*d)/2; }
+function laneFrac(i){ return (2*(i+0.5)/CFG.lanes) - 1; }         // -0.66, 0, +0.66
+function laneX(i,d){ return VW/2 + laneFrac(i)*roadHalfPx(d); }
+function depthScale(d){ return 0.42 + 0.78*d; }                   // far small → near big
+
+// festive portrait street: sky, side buildings, a scrolling perspective
+// road with lane stripes + marigold kerbs, and overhead string lights.
+function drawRoad(scroll, pal){
+  drawSky(pal.top, pal.bot);
+  const hy = depthY(0), py = depthY(1);
+
+  // distant skyline band on the horizon
+  ctx.save();
+  ctx.fillStyle = 'rgba(40,26,72,.55)';
+  const so = -((scroll*0.15) % 80);
+  for(let x=so; x<VW+80; x+=80){ const h=26+((Math.sin(x*0.6)+1)*16);
+    ctx.fillRect(x, hy-h, 46, h); }
+  ctx.restore();
+
+  // the road trapezoid
+  const tl=laneX(0,0)-6, tr=laneX(CFG.lanes-1,0)+6;
+  const bl=VW/2-roadHalfPx(1),  br=VW/2+roadHalfPx(1);
+  ctx.fillStyle = '#2b2033';
+  ctx.beginPath(); ctx.moveTo(VW/2-roadHalfPx(0),hy); ctx.lineTo(VW/2+roadHalfPx(0),hy);
+  ctx.lineTo(br,py); ctx.lineTo(bl,py); ctx.closePath(); ctx.fill();
+
+  // lane divider stripes (scrolling toward the player)
+  ctx.strokeStyle='rgba(255,196,61,.35)'; ctx.lineWidth=2;
+  for(let li=1; li<CFG.lanes; li++){
+    ctx.beginPath();
+    const fx = (laneFrac(li-1)+laneFrac(li))/2;
+    ctx.moveTo(VW/2+fx*roadHalfPx(0), hy);
+    ctx.lineTo(VW/2+fx*roadHalfPx(1), py);
+    ctx.stroke();
+  }
+  // dashed centre-of-lane rungs give a sense of speed
+  ctx.fillStyle='rgba(255,226,150,.5)';
+  for(let k=0;k<14;k++){
+    let d = ((k/14) + ((scroll*0.0016)%(1/14)));
+    d = d - Math.floor(d);
+    const y=depthY(d), hw=roadHalfPx(d), th=Math.max(2,10*d);
+    ctx.fillRect(VW/2-hw*0.06, y, hw*0.12, th);
+  }
+  // marigold kerbs down both edges
+  for(let k=0;k<18;k++){
+    let d = ((k/18) + ((scroll*0.0016)%(1/18))); d -= Math.floor(d);
+    const y=depthY(d), hw=roadHalfPx(d), r=Math.max(1.5,5*d);
+    ctx.fillStyle=(k%2)?'#ff8a1e':'#ffb347';
+    ctx.beginPath(); ctx.arc(VW/2-hw,y,r,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(VW/2+hw,y,r,0,7); ctx.fill();
+  }
+  // overhead festival string lights across the top
+  drawStringLights(scroll*0.4, VH*CFG.horizonY - 26);
+}
+
+/* ---------- procedural modak (sweet dumpling collectible) ---------- */
+function drawModak(x,y,r,glow){
+  ctx.save(); ctx.translate(x,y);
+  if(glow){ const g=ctx.createRadialGradient(0,0,1,0,0,r*2.2);
+    g.addColorStop(0,'rgba(255,214,90,.5)'); g.addColorStop(1,'rgba(255,214,90,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r*2.2,0,7); ctx.fill(); }
+  // body
+  ctx.fillStyle='#ffd77a'; ctx.beginPath();
+  ctx.moveTo(0,-r*1.15);
+  ctx.quadraticCurveTo(r*1.05,-r*0.1, r*0.8,r*0.75);
+  ctx.quadraticCurveTo(0,r*1.05, -r*0.8,r*0.75);
+  ctx.quadraticCurveTo(-r*1.05,-r*0.1, 0,-r*1.15);
+  ctx.closePath(); ctx.fill();
+  // pleats
+  ctx.strokeStyle='rgba(180,120,20,.5)'; ctx.lineWidth=Math.max(1,r*0.09);
+  for(let a=-2;a<=2;a++){ ctx.beginPath(); ctx.moveTo(0,-r*0.2);
+    ctx.lineTo(a*r*0.34, r*0.8); ctx.stroke(); }
+  // tip
+  ctx.fillStyle='#ffb347'; ctx.beginPath(); ctx.arc(0,-r*1.15,r*0.22,0,7); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- decorative card frame (game-over share card) ---------- */
+function drawCardFrame(x,y,w,h){
+  ctx.save();
+  // panel
+  const g=ctx.createLinearGradient(0,y,0,y+h);
+  g.addColorStop(0,'#2a1550'); g.addColorStop(1,'#3a1030');
+  ctx.fillStyle=g; roundRect(x,y,w,h,22); ctx.fill();
+  // gold border
+  ctx.lineWidth=4; ctx.strokeStyle='#ffd45e'; roundRect(x+3,y+3,w-6,h-6,20); ctx.stroke();
+  // marigold dots along the top edge
+  for(let i=0;i<=Math.floor(w/22);i++){ ctx.fillStyle=(i%2)?'#ff8a1e':'#ffb347';
+    ctx.beginPath(); ctx.arc(x+11+i*22, y, 5,0,7); ctx.fill(); }
+  ctx.restore();
+}

@@ -1,17 +1,33 @@
-# 🐘 Vinayaka Run
+# 🐘 Vinayaka Run — 3D & 2D Ganesh Festival Adventure
 
-A simple, colourful **2D Ganesh-festival adventure** web game. Open the site and play — your best festival score is saved in your browser. No login, no backend — just **one static server**.
+A simple, colourful **Ganesh-festival adventure** web game featuring both a high-energy **3D Tractor Runner** (Three.js) and a **4-Act 2D Narrative Journey** (HTML5 Canvas). 
 
-A **4-Act journey** through Ganesh Utsav (art comes from the four Act sheets in `game/images/`):
+Open the site and play — your best festival score is saved in your browser. No login, no backend — just **one static server**.
 
-1. **Bring Bappa Home** — carry the palanquin to the mandapam: change lanes to dodge obstacles, **hold LOWER** to duck under low banners, pick the right route at forks. Collisions wobble Bappa and drain the **Balance** meter (not game over).
+---
+
+## 🎮 Modes
+
+### 1. 🚜 3D Tractor Yatra (Active Mode)
+An endless 3D third-person runner inspired by festival processions:
+- **Vehicle**: 3D Tractor carrying Lord Ganesha, decorated with yellow-orange marigold garlands and saffron Om flags.
+- **Environment**: A wide 17-meter festive avenue (`street_wide.glb`) with stone pavers, streetlamps, flower crates, and traditional facades.
+- **Gameplay**:
+  - **3 Lanes**: Dodge roadblocks and flower crates across the wide street.
+  - **Collectibles**: Collect spinning golden laddus/modaks for festival points.
+  - **Bappa Joy Meter**: Collisions wobble the tractor and drain joy; laddus restore joy.
+  - **Boost**: Hit `Space` or `W` for a celebration speed burst.
+
+### 2. 🛕 4-Act Narrative Journey (2D Story Mode)
+A 4-Act story through Ganesh Utsav:
+1. **Bring Bappa Home** — carry the palanquin to the mandapam: change lanes to dodge obstacles, **hold LOWER** to duck under low banners, pick the right route at forks.
 2. **Prepare the Mandapam** — tap to place garlands, torans, diyas, rangoli… then a short peaceful **puja**.
 3. **Laddu Auction + Celebration** — **BID / STOP** against funny NPC bidders, win the giant laddu, then pump the **Bappa Energy** meter to *Ganapati Bappa Morya!*
 4. **Visarjan** — a bigger procession to the river, then a respectful immersion cinematic.
 
 ---
 
-## Play it
+## 🚀 How to Play
 
 ```bash
 cd game
@@ -19,93 +35,66 @@ npm start
 ```
 Then open **http://localhost:8080**.
 
-**Act 1 & 4 (procession):** `↑`/`↓` or swipe = change side · hold `Space` / **LOWER** = duck under banners · `←`/`→` or tap left/right = choose route at forks.
-**Act 2:** tap to place decorations. **Act 3:** tap **BID** / **STOP**, then tap fast to raise energy.
-
-> You can also just double-click `index.html`, but running the server is recommended so images load reliably.
-
----
-
-## Tech stack (kept deliberately simple)
-
-| Part | Choice |
-|------|--------|
-| Rendering | HTML5 `<canvas>` 2D |
-| Language | Vanilla JavaScript (no framework, no build step) |
-| Server | one tiny static file server (`server.mjs`) |
-| High score | `localStorage` |
-| Frontend tooling | **npm** (`package.json`) |
-| Asset (image) tooling | **Poetry** (`pyproject.toml`) |
+### Controls:
+- **Steer Left / Right**: `←` / `→` or `A` / `D`
+- **Speed Boost**: `Space` or `↑` / `W`
+- **Audio Toggle**: Click 🔊 button (synthesized Web Audio, zero external sound files)
+- **Mobile**: Touch screen buttons (`◀`, `🚀 BOOST`, `▶`) or swipe left/right
 
 ---
 
-## Project layout — two clear folders
+## 🛠️ Tech Stack
+
+| Component | Choice |
+|-----------|--------|
+| **3D Rendering** | Three.js (WebGL, PBR materials, shadows, camera follow) |
+| **2D Rendering** | HTML5 `<canvas>` 2D |
+| **3D Modeling & Pipeline** | Blender 5.x headless Python CLI (`create_wide_street.py`, `create_tractor_3d.py`) |
+| **3D Formats** | glTF 2.0 binary (`.glb`) + Blender source (`.blend`) |
+| **Image Tooling** | Python (Poetry, Pillow, NumPy) + Apple Vision ML (`lift_subject.swift`) |
+| **Audio** | Procedural Web Audio API synthesizer (`audio.js`) |
+| **Server** | Tiny zero-dependency Node static server (`server.mjs`) |
+
+---
+
+## 📁 Project Structure
 
 ```
-game/                    the playable 2D site (frontend). Run npm here.
-  index.html             entry point (loads css + js in order)
-  server.mjs             the single static server
-  package.json           npm scripts: start / check / slice
-  css/style.css          menus / HUD / game-over styling
-  js/
-    config.js            canvas setup + tunables (speed, gravity, …)
-    utils.js             small helpers
-    assets.js            sprite loader (uses PNGs if present, else code art)
-    world.js             state, player, spawners, particles
-    art.js               ALL drawing (sprite → procedural fallback)
-    game.js              input, update, render, Visarjan, main loop
-  assets/
-    sheets/              the two source art sheets you provided
-    characters/          sliced Ganesha frames (run/jump/slide/…)
-    environment/         sliced background panels
-    devotees/ obstacles/ collectibles/   (empty — see "Art" below)
-  tools/headless_check.mjs   runs the game headlessly to catch errors
-
-building_images/         Python image tooling only (its own Poetry env). Run poetry here.
-  slice_assets.py        cuts the sheets → ../game/assets/*/*.png
-  pyproject.toml         Poetry deps (Pillow, numpy)
+vinayaka_game/
+├── game/                              Playable frontend web game
+│   ├── index.html                     Game entry point & 3D HUD
+│   ├── server.mjs                     Static server (.html, .js, .glb, .png)
+│   ├── package.json                   npm tooling
+│   ├── css/style.css                  Modern glassmorphism HUD & menus
+│   ├── js/
+│   │   ├── game3d.js                  Three.js 3D Tractor Runner engine
+│   │   ├── audio.js                   Zero-latency Web Audio SFX
+│   │   ├── lib/                       Three.js modules & GLTFLoader
+│   │   ├── utils/                     Three.js buffer geometry utilities
+│   │   └── [act1-4, art, world].js    2D narrative game modules
+│   └── assets/
+│       ├── environment/               street_wide.glb, street_corridor.glb
+│       └── characters/                tractor_3d.glb, ganesha_palanquin_3d.glb
+│
+└── building_images/                   3D & 2D Asset Generation Pipeline (Poetry)
+    ├── pyproject.toml                 Python dependencies (Pillow, numpy)
+    ├── create_wide_street.py          Generates wide 3D street corridor from 2D art
+    ├── create_tractor_3d.py           Generates 3D tractor + Ganesha from chroma art
+    ├── build_rear_ganesha_3d.py       Generates 3D palanquin rear runner model
+    └── lift_subject.swift             Apple Vision neural foreground extractor
 ```
 
 ---
 
-## Art
+## 🎨 Asset Pipeline (2D to 3D)
 
-The game runs on **built-in procedural (code-drawn) art**, so it looks complete even with zero image files. When matching PNGs exist under `assets/`, they're used automatically instead.
-
-Currently sliced from your sheets and **used in-game**:
-- **Ganesha** — 8 animation frames (run ×3, jump, slide, collect, hit, idle) → the player.
-- **Backgrounds** — distant river/ghat panorama + street backdrop → parallax layers.
-
-Kept as **procedural art for now** (they overlap on the sheet and don't slice cleanly): devotees, obstacles, coins/power-ups. They're fully themed and animated, and easy to swap later.
-
-### Re-slice / add your own art
+To regenerate or adjust 3D models using Blender:
 
 ```bash
-cd building_images
-poetry install                        # one-time (Pillow, numpy → building_images/.venv)
-poetry run python slice_assets.py     # reads ../game/assets/sheets → writes ../game/assets/*
-# or, from game/:  npm run slice
+# Generate the wide 3D street corridor
+/Applications/Blender.app/Contents/MacOS/Blender --background --python building_images/create_wide_street.py
+
+# Generate the 3D tractor vehicle model
+/Applications/Blender.app/Contents/MacOS/Blender --background --python building_images/create_tractor_3d.py
 ```
-To use your own individual art instead, just drop PNGs into the `game/assets/` sub-folders using the filenames listed in `game/js/assets.js` (`ASSET_MANIFEST`). Any missing file falls back to code art — nothing breaks.
-
----
-
-## Develop
-
-```bash
-cd game && npm run check     # headless run of the whole game loop — catches JS errors
-```
-
----
-
-## Ship to Android later (optional, no code changes)
-
-1. **Easiest:** host the folder anywhere static (GitHub Pages, Netlify) and open on the phone → "Add to Home Screen".
-2. **Real APK:** wrap with [Capacitor](https://capacitorjs.com/) — same files become a native app.
-
----
-
-## Tuning
-
-Everything gameplay-related lives in `js/config.js` (`CFG`): run speed, jump height,
-gravity, difficulty ramp, power-up durations, procession pressure. Change a number, refresh.
+Models are automatically exported to `game/assets/` as optimized `.glb` files ready for the web.

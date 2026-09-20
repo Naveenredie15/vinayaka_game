@@ -10,6 +10,15 @@
     "check": "node tools/headless_check.mjs",
     "slice": "cd ../building_images && poetry run python slice_assets.py"
   },
-  "keywords": ["game", "endless-runner", "canvas", "ganesh", "vinayaka"],
-  "license": "MIT"
+  "keywords": [
+    "game",
+    "endless-runner",
+    "canvas",
+    "ganesh",
+    "vinayaka"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.186.0"
+  }
 }

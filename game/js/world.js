@@ -12,8 +12,9 @@ const Scenes = {};                 // name -> { enter, update(dt), render, onTap
 let CUR = null;                    // current scene object
 let CURNAME = 'boot';
 let sceneT = 0;                    // seconds since scene entered
+let PAUSED = false;               // gameplay pause (see game.js pause overlay)
 function goScene(name, opts){
-  clearBtns();
+  clearBtns(); PAUSED = false;
   CUR = Scenes[name]; CURNAME = name; sceneT = 0;
   if(CUR && CUR.enter) CUR.enter(opts || {});
 }
