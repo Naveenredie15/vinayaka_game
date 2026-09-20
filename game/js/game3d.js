@@ -460,6 +460,8 @@ class Game3D {
      document.getElementById('btn-restart-3d')?.addEventListener('click', () => this.startGame());
     document.getElementById('btn-pause-toggle')?.addEventListener('click', () => this.togglePause());
     document.getElementById('btn-resume-3d')?.addEventListener('click', () => this.resumeGame());
+    document.getElementById('btn-pause-restart-3d')?.addEventListener('click', () => this.startGame());
+    document.getElementById('btn-pause-home-3d')?.addEventListener('click', () => this.showTitleScreen());
     document.getElementById('btn-audio-toggle')?.addEventListener('click', () => {
       if (typeof SFX !== 'undefined') {
         const muted = SFX.toggleMute();
@@ -562,10 +564,28 @@ class Game3D {
 
   showTitleScreen() {
     this.state = 'TITLE';
+    // Clear old entities
+    this.collectibles.forEach(c => this.scene.remove(c));
+    this.obstacles.forEach(o => this.scene.remove(o));
+    this.collectibles = [];
+    this.obstacles = [];
+
+    // Reset tractor & road
+    if (this.tractor) {
+      this.tractor.position.set(0, 0, 0);
+      this.tractor.rotation.set(0, 0, 0);
+    }
+    for (let i = 0; i < this.roadSegments.length; i++) {
+      this.roadSegments[i].position.set(0, 0, -i * this.roadSegmentLength);
+    }
+    this.camera.position.set(0, 3.4, 6.2);
+    this.camera.rotation.set(0, 0, 0);
+
     document.getElementById('modal-title-3d').style.display = 'flex';
     document.getElementById('modal-pause-3d').style.display = 'none';
     document.getElementById('hud-3d').style.display = 'none';
     document.getElementById('modal-gameover-3d').style.display = 'none';
+    document.getElementById('mobile-controls-3d').style.display = 'none';
   }
 
   gameOver() {

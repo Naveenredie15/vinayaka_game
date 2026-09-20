@@ -75,9 +75,15 @@
       <div class="modal-title">GAME PAUSED</div>
       <div class="modal-sub">Festival Break</div>
       <div class="modal-desc">
-        Lord Ganesha's tractor is resting. Click Resume or press Space / P to continue the celebration!
+        Lord Ganesha's tractor is resting. Continue the run, restart, or return to the main menu.
       </div>
-      <button class="btn" id="btn-resume-3d">RESUME YATRA</button>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px;">
+        <button class="btn" id="btn-resume-3d">RESUME YATRA</button>
+        <div style="display:flex;gap:10px;justify-content:center;">
+          <button class="btn ghost" id="btn-pause-restart-3d" style="flex:1;">🔄 RESTART</button>
+          <button class="btn ghost" id="btn-pause-home-3d" style="flex:1;">🏠 HOME</button>
+        </div>
+      </div>
     </div>
   </div>
 
