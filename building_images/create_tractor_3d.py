@@ -14,9 +14,8 @@ import bpy
 
 def build_tractor_model():
     base_dir = "/Users/naveenreddy/Documents/vinayaka_game"
-    rear_img = os.path.join(base_dir, "game/images/tractor_cutout.png")
-    side_img = os.path.join(base_dir, "game/images/tractor_side.png")
-    front_img = os.path.join(base_dir, "game/images/tractor_front.png")
+    rear_img = os.path.join(base_dir, "game/images/tractor_straight.png")
+    shadow_img = os.path.join(base_dir, "game/images/shadow_soft.png")
     wide_street_blend = os.path.join(base_dir, "game/assets/environment/street_wide.blend")
 
     out_dir = os.path.join(base_dir, "game/assets/characters")
@@ -37,45 +36,33 @@ def build_tractor_model():
     scene.collection.objects.link(tractor_root)
 
     # -------------------------------------------------------------
-    # 1. Primary Rear Standee / Major Back Angle (Tractor + Ganesha)
+    # 1. Straight Symmetrical Driving Standee (Driving Forward)
     # -------------------------------------------------------------
-    # Dimensions: 845 x 1050 -> aspect ratio 0.8048
-    # Width = 2.4m, Height = 2.98m
-    rear_w = 2.4
-    rear_h = 2.98
-    rear_thick = 0.08
+    # Dimensions: 312 x 386 -> aspect ratio 0.808
+    rear_w = 2.45
+    rear_h = 3.03
     hw = rear_w / 2.0
-    ht = rear_thick / 2.0
 
     rear_mesh = bpy.data.meshes.new("TractorRearMesh")
     rear_obj = bpy.data.objects.new("TractorRearPlate", rear_mesh)
     scene.collection.objects.link(rear_obj)
     rear_obj.parent = tractor_root
 
-    # Facing camera (-Y)
+    # Single plane facing camera (-Y)
     r_verts = [
-        (-hw, -ht, 0.0), ( hw, -ht, 0.0), ( hw, -ht, rear_h), (-hw, -ht, rear_h),
-        ( hw,  ht, 0.0), (-hw,  ht, 0.0), (-hw,  ht, rear_h), ( hw,  ht, rear_h),
+        (-hw, 0.0, 0.0), ( hw, 0.0, 0.0), ( hw, 0.0, rear_h), (-hw, 0.0, rear_h)
     ]
-    r_faces = [
-        (0, 1, 2, 3), (4, 5, 6, 7), (1, 0, 5, 4), (3, 2, 7, 6), (0, 3, 6, 5), (2, 1, 4, 7)
-    ]
+    r_faces = [(0, 1, 2, 3)]
     rear_mesh.from_pydata(r_verts, [], r_faces)
     rear_mesh.update(calc_edges=True)
 
     r_uv = rear_mesh.uv_layers.new(name="UVMap")
-    uvs = [
-        (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0),
-        (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0),
-        (0.0, 0.0), (1.0, 0.0), (1.0, 0.05), (0.0, 0.05),
-        (0.0, 0.95), (1.0, 0.95), (1.0, 1.0), (0.0, 1.0),
-        (0.0, 0.0), (0.0, 1.0), (0.05, 1.0), (0.05, 0.0),
-        (1.0, 1.0), (1.0, 0.0), (0.95, 0.0), (0.95, 1.0),
-    ]
-    for loop_idx, loop in enumerate(rear_mesh.loops):
-        r_uv.data[loop_idx].uv = uvs[loop_idx]
+    r_uv.data[0].uv = (0.0, 0.0)
+    r_uv.data[1].uv = (1.0, 0.0)
+    r_uv.data[2].uv = (1.0, 1.0)
+    r_uv.data[3].uv = (0.0, 1.0)
 
-    # Material for Major Rear View
+    # Material for Straight View
     mat_rear = bpy.data.materials.new(name="M_TractorRear")
     mat_rear.use_nodes = True
     r_nodes = mat_rear.node_tree.nodes
@@ -90,141 +77,42 @@ def build_tractor_model():
             r_links.new(tex.outputs["Alpha"], r_bsdf.inputs["Alpha"])
         if "Emission Color" in r_bsdf.inputs:
             r_links.new(tex.outputs["Color"], r_bsdf.inputs["Emission Color"])
-            r_bsdf.inputs["Emission Strength"].default_value = 0.15
+            r_bsdf.inputs["Emission Strength"].default_value = 0.12
         if hasattr(mat_rear, "blend_method"):
             mat_rear.blend_method = 'CLIP'
     rear_obj.data.materials.append(mat_rear)
 
     # -------------------------------------------------------------
-    # 2. 3D Trailer Body (extends along +Y forward)
+    # 2. Soft Vignette Ground Shadow
     # -------------------------------------------------------------
-    trailer_len = 2.2
-    trailer_w = 1.9
-    trailer_h = 0.75
-    trailer_mesh = bpy.data.meshes.new("TrailerBodyMesh")
-    trailer_obj = bpy.data.objects.new("TrailerBody", trailer_mesh)
-    scene.collection.objects.link(trailer_obj)
-    trailer_obj.parent = tractor_root
-    trailer_obj.location = (0.0, trailer_len / 2.0, trailer_h / 2.0 + 0.35)
+    sh_mesh = bpy.data.meshes.new("ShadowMesh")
+    sh_obj = bpy.data.objects.new("TractorShadow", sh_mesh)
+    scene.collection.objects.link(sh_obj)
+    sh_obj.parent = tractor_root
+    sh_obj.location = (0.0, 0.0, 0.02)
+    sw, sl = 1.35, 1.35
+    sh_mesh.from_pydata([(-sw, -sl, 0), (sw, -sl, 0), (sw, sl, 0), (-sw, sl, 0)], [], [(0, 1, 2, 3)])
+    sh_mesh.update()
+    sh_uv = sh_mesh.uv_layers.new(name="UVMap")
+    sh_uv.data[0].uv = (0.0, 0.0)
+    sh_uv.data[1].uv = (1.0, 0.0)
+    sh_uv.data[2].uv = (1.0, 1.0)
+    sh_uv.data[3].uv = (0.0, 1.0)
 
-    # Create box for trailer
-    thw = trailer_w / 2.0
-    thl = trailer_len / 2.0
-    thh = trailer_h / 2.0
-    tb_verts = [
-        (-thw, -thl, -thh), ( thw, -thl, -thh), ( thw,  thl, -thh), (-thw,  thl, -thh),
-        (-thw, -thl,  thh), ( thw, -thl,  thh), ( thw,  thl,  thh), (-thw,  thl,  thh),
-    ]
-    tb_faces = [
-        (0, 3, 2, 1), # bottom
-        (4, 5, 6, 7), # top
-        (0, 1, 5, 4), # rear
-        (2, 3, 7, 6), # front
-        (0, 4, 7, 3), # left
-        (1, 2, 6, 5), # right
-    ]
-    trailer_mesh.from_pydata(tb_verts, [], tb_faces)
-    trailer_mesh.update(calc_edges=True)
-
-    # Green wood trailer material
-    mat_trailer = bpy.data.materials.new(name="M_TrailerGreen")
-    mat_trailer.use_nodes = True
-    tb_nodes = mat_trailer.node_tree.nodes
-    tb_bsdf = tb_nodes.get("Principled BSDF")
-    if tb_bsdf:
-        tb_bsdf.inputs["Base Color"].default_value = (0.15, 0.35, 0.18, 1.0) # Forest green
-        tb_bsdf.inputs["Roughness"].default_value = 0.7
-    trailer_obj.data.materials.append(mat_trailer)
-
-    # -------------------------------------------------------------
-    # 3. 3D Front Tractor Hood (Red cab in front of trailer)
-    # -------------------------------------------------------------
-    hood_len = 2.0
-    hood_w = 1.1
-    hood_h = 0.85
-    hood_mesh = bpy.data.meshes.new("HoodMesh")
-    hood_obj = bpy.data.objects.new("TractorHood", hood_mesh)
-    scene.collection.objects.link(hood_obj)
-    hood_obj.parent = tractor_root
-    hood_obj.location = (0.0, trailer_len + hood_len / 2.0 + 0.1, hood_h / 2.0 + 0.45)
-
-    hhw = hood_w / 2.0
-    hhl = hood_len / 2.0
-    hhh = hood_h / 2.0
-    hd_verts = [
-        (-hhw, -hhl, -hhh), ( hhw, -hhl, -hhh), ( hhw,  hhl, -hhh), (-hhw,  hhl, -hhh),
-        (-hhw, -hhl,  hhh), ( hhw, -hhl,  hhh), ( hhw,  hhl,  hhh), (-hhw,  hhl,  hhh),
-    ]
-    hd_faces = [
-        (0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (0, 4, 7, 3), (1, 2, 6, 5)
-    ]
-    hood_mesh.from_pydata(hd_verts, [], hd_faces)
-    hood_mesh.update(calc_edges=True)
-
-    # Tractor Red material
-    mat_red = bpy.data.materials.new(name="M_TractorRed")
-    mat_red.use_nodes = True
-    tr_bsdf = mat_red.node_tree.nodes.get("Principled BSDF")
-    if tr_bsdf:
-        tr_bsdf.inputs["Base Color"].default_value = (0.75, 0.12, 0.10, 1.0) # Classic Tractor Red
-        tr_bsdf.inputs["Roughness"].default_value = 0.35
-    hood_obj.data.materials.append(mat_red)
-
-    # Exhaust Pipe (black pipe on hood)
-    ex_mesh = bpy.data.meshes.new("ExhaustMesh")
-    ex_obj = bpy.data.objects.new("ExhaustPipe", ex_mesh)
-    scene.collection.objects.link(ex_obj)
-    ex_obj.parent = tractor_root
-    ex_obj.location = (0.42, trailer_len + 0.4, 1.7)
-    # Simple cylinder
-    bpy.context.view_layer.objects.active = ex_obj
-    ex_obj.select_set(True)
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.06, depth=1.0, location=(0.42, trailer_len + 0.4, 1.7))
-    ex_cylinder = bpy.context.active_object
-    ex_cylinder.name = "ExhaustPipeCylinder"
-    ex_cylinder.parent = tractor_root
-
-    mat_exhaust = bpy.data.materials.new(name="M_ExhaustDark")
-    mat_exhaust.use_nodes = True
-    ex_bsdf = mat_exhaust.node_tree.nodes.get("Principled BSDF")
-    if ex_bsdf:
-        ex_bsdf.inputs["Base Color"].default_value = (0.1, 0.1, 0.1, 1.0)
-        ex_bsdf.inputs["Roughness"].default_value = 0.5
-    ex_cylinder.data.materials.append(mat_exhaust)
-
-    # -------------------------------------------------------------
-    # 4. 3D Big Tractor Wheels
-    # -------------------------------------------------------------
-    wheel_mat = bpy.data.materials.new(name="M_TireRubber")
-    wheel_mat.use_nodes = True
-    wh_bsdf = wheel_mat.node_tree.nodes.get("Principled BSDF")
-    if wh_bsdf:
-        wh_bsdf.inputs["Base Color"].default_value = (0.12, 0.12, 0.12, 1.0)
-        wh_bsdf.inputs["Roughness"].default_value = 0.8
-
-    # Rear Big Wheels (radius = 0.55m, thickness = 0.38m)
-    for side, x_pos in [("Left", -1.18), ("Right", 1.18)]:
-        bpy.ops.mesh.primitive_cylinder_add(
-            radius=0.55, depth=0.38,
-            rotation=(0.0, math.radians(90.0), 0.0),
-            location=(x_pos, 0.8, 0.55)
-        )
-        w_obj = bpy.context.active_object
-        w_obj.name = f"RearWheel_{side}"
-        w_obj.parent = tractor_root
-        w_obj.data.materials.append(wheel_mat)
-
-    # Front Wheels (radius = 0.40m, thickness = 0.28m)
-    for side, x_pos in [("Left", -0.95), ("Right", 0.95)]:
-        bpy.ops.mesh.primitive_cylinder_add(
-            radius=0.40, depth=0.28,
-            rotation=(0.0, math.radians(90.0), 0.0),
-            location=(x_pos, trailer_len + hood_len - 0.5, 0.40)
-        )
-        w_obj = bpy.context.active_object
-        w_obj.name = f"FrontWheel_{side}"
-        w_obj.parent = tractor_root
-        w_obj.data.materials.append(wheel_mat)
+    mat_shadow = bpy.data.materials.new(name="M_Shadow")
+    mat_shadow.use_nodes = True
+    s_nodes = mat_shadow.node_tree.nodes
+    s_links = mat_shadow.node_tree.links
+    s_bsdf = s_nodes.get("Principled BSDF")
+    if s_bsdf:
+        s_tex = s_nodes.new("ShaderNodeTexImage")
+        s_tex.image = bpy.data.images.load(shadow_img)
+        s_links.new(s_tex.outputs["Color"], s_bsdf.inputs["Base Color"])
+        if "Alpha" in s_bsdf.inputs:
+            s_links.new(s_tex.outputs["Alpha"], s_bsdf.inputs["Alpha"])
+        if hasattr(mat_shadow, "blend_method"):
+            mat_shadow.blend_method = 'BLEND'
+    sh_obj.data.materials.append(mat_shadow)
 
     # Save standalone tractor model
     bpy.ops.wm.save_as_mainfile(filepath=blend_out)

@@ -260,14 +260,21 @@ class Game3D {
       const tractorGltf = await this.loader.loadAsync('assets/characters/tractor_3d.glb');
       this.tractor = tractorGltf.scene;
 
-      // Extract wheels for rotation
+      const texLoader = new THREE.TextureLoader();
+      this.tractorTexStraight = texLoader.load('images/tractor_straight.png');
+      this.tractorTexStraight.colorSpace = THREE.SRGBColorSpace;
+      this.tractorTexStraight.flipY = false;
+
       this.wheels = [];
       this.tractor.traverse((child) => {
         if (child.isMesh) {
           child.castShadow = true;
           child.receiveShadow = true;
-          if (child.name.includes('Wheel') || child.name.includes('Cylinder')) {
-            this.wheels.push(child);
+          if (child.material && (child.name.includes('TractorRear') || child.name.includes('Plate') || child.material.name.includes('Rear'))) {
+            child.material.transparent = true;
+            child.material.alphaTest = 0.5;
+            child.material.map = this.tractorTexStraight;
+            child.material.needsUpdate = true;
           }
         }
       });
@@ -691,13 +698,10 @@ class Game3D {
       const engineBob = Math.sin(time * 26) * 0.025;
       const engineRoll = Math.sin(time * 18) * 0.015;
 
-      // Dynamic curve yaw angle (tractor turns along the curve so user sees 3D side angle)
-      const curveYaw = this.curveX * 380.0; // ~18° yaw into the curve
-
       this.tractor.position.x = this.tractorX;
       this.tractor.position.y = engineBob;
-      this.tractor.rotation.z = this.tractorTilt + engineRoll - this.curveX * 40.0;
-      this.tractor.rotation.y = -this.tractorTilt * 0.45 + curveYaw;
+      this.tractor.rotation.z = this.tractorTilt + engineRoll;
+      this.tractor.rotation.y = -this.tractorTilt * 0.35;
 
       // Spin Wheels
       const wheelAngularSpeed = this.speed * 2.8;
@@ -705,24 +709,19 @@ class Game3D {
         w.rotation.x -= wheelAngularSpeed * dt;
       });
 
-      // 3. Dynamic 3D Side Chase Camera
-      // On curves, camera swings out to side 3/4 angle and lifts slightly for a dramatic 3D view
-      const sideCamOffset = -this.curveX * 2400.0; // swings +2m right on left curve, -2m left on right curve
-      const curvePullback = Math.abs(this.curveX) * 1200.0; // pulls back ~1m
-      const curveElevation = Math.abs(this.curveX) * 600.0; // lifts ~0.5m
-
-      const targetCamZ = this.tractor.position.z + 7.0 + curvePullback;
-      const targetCamX = this.tractor.position.x * 0.55 + sideCamOffset;
-      const targetCamY = 3.2 + curveElevation + (this.isBoosting ? -0.2 : 0);
+      // 3. Steady Rear Chase Camera
+      const targetCamZ = this.tractor.position.z + 7.0;
+      const targetCamX = this.tractor.position.x * 0.7;
+      const targetCamY = 3.2 + (this.isBoosting ? -0.2 : 0);
 
       this.camera.position.z += (targetCamZ - this.camera.position.z) * 8.0 * dt;
       this.camera.position.x += (targetCamX - this.camera.position.x) * 6.0 * dt;
       this.camera.position.y += (targetCamY - this.camera.position.y) * 6.0 * dt;
 
-      // Look slightly into the curve apex to frame the tractor's 3D side profile
-      const lookTargetX = this.tractor.position.x * 0.5 + this.curveX * 3200.0;
-      this.camera.lookAt(lookTargetX, 1.4, this.tractor.position.z - 11.0);
-      this.camera.rotation.z = -this.curveX * 45.0; // dynamic bank into curve
+      // Look straight ahead down the avenue
+      const lookTargetX = this.tractor.position.x * 0.5 + this.curveX * 1800.0;
+      this.camera.lookAt(lookTargetX, 1.6, this.tractor.position.z - 11.0);
+      this.camera.rotation.z = -this.curveX * 20.0;
 
       // Move SunLight with player
       this.sunLight.position.z = this.tractor.position.z + 25;
