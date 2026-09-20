@@ -15,30 +15,33 @@
 
   <!-- Modern 3D HUD -->
   <div id="hud-3d" style="display:none;">
-    <div class="hud-card">
+    <div class="hud-card hud-score-card">
       <div>
-        <div class="hud-stat-label">Distance / Score</div>
+        <div class="hud-stat-label">Distance</div>
         <div class="hud-stat-val" id="val-score">0</div>
       </div>
     </div>
 
-    <div class="hud-card">
-      <span style="font-size:20px;">🟡</span>
+    <div class="hud-card hud-laddu-card">
+      <span style="font-size:18px;">🟡</span>
       <div>
         <div class="hud-stat-label">Laddus</div>
         <div class="hud-stat-val gold" id="val-laddus">0</div>
       </div>
     </div>
 
-    <div class="hud-card">
+    <div class="hud-card hud-joy-card">
       <div class="joy-meter-wrap">
         <div class="hud-stat-label">Bappa Joy</div>
         <div class="joy-meter-bg">
           <div id="val-joy-bar"></div>
         </div>
       </div>
-      <button id="btn-pause-toggle" style="background:none;border:none;cursor:pointer;font-size:18px;margin-left:8px;" title="Pause Game">⏸️</button>
-      <button id="btn-audio-toggle" style="background:none;border:none;cursor:pointer;font-size:18px;margin-left:6px;" title="Toggle Sound">🔊</button>
+    </div>
+
+    <div class="hud-actions-wrap">
+      <button class="hud-action-btn" id="btn-pause-toggle" title="Pause Game" aria-label="Pause Game">⏸️</button>
+      <button class="hud-action-btn" id="btn-audio-toggle" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
     </div>
   </div>
 
