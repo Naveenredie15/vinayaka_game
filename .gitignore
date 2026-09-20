@@ -1,0 +1,18 @@
+# Images (excluded per owner request)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+
+# OS
+.DS_Store
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Python / Poetry
+.venv/
+__pycache__/
+*.pyc

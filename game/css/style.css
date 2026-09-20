@@ -1,0 +1,102 @@
+/* ============================================================
+   VINAYAKA RUN — UI styling (menus, HUD, game-over)
+   The game world itself is drawn on <canvas> (see js/art.js).
+   ============================================================ */
+:root{
+  --saffron:#ff8a1e;      /* marigold / flags */
+  --gold:#ffc43d;         /* temple gold */
+  --magenta:#c2185b;      /* festive accent */
+  --indigo:#1a1140;       /* twilight sky top */
+  --dusk:#4a2a6b;         /* sky lower */
+  --teal:#1e6e7a;         /* river */
+  --cream:#fff3e0;        /* light text */
+  --ink:#241528;          /* dark text */
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0d0820;overflow:hidden;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:none}
+#wrap{position:fixed;inset:0;display:grid;place-items:center;background:
+  radial-gradient(120% 90% at 50% 0%,#2a1a52 0%,#140d30 55%,#0b0720 100%)}
+#game{display:block;width:100%;height:100%;image-rendering:auto;background:#1a1140}
+
+/* ---------- overlay screens ---------- */
+.screen{position:absolute;inset:0;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:18px;text-align:center;
+  padding:24px;color:var(--cream)}
+.screen.show{display:flex;animation:fade .35s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.brand{font-size:clamp(34px,9vw,72px);font-weight:800;letter-spacing:.02em;
+  line-height:.95;text-shadow:0 3px 0 #7a1540,0 6px 18px rgba(0,0,0,.5)}
+.brand .om{color:var(--gold)}
+.brand .run{color:var(--saffron)}
+.tag{font-size:clamp(13px,3.6vw,17px);color:#e8c9b0;letter-spacing:.18em;
+  text-transform:uppercase;opacity:.9}
+
+.btn{cursor:pointer;border:none;border-radius:16px;padding:16px 40px;
+  font:700 clamp(17px,4.6vw,22px)/1 "Trebuchet MS",sans-serif;letter-spacing:.03em;
+  color:#3a1600;background:linear-gradient(180deg,#ffd45e,#ff9a26);
+  box-shadow:0 5px 0 #b5560a,0 10px 22px rgba(0,0,0,.45);
+  transition:transform .06s ease,box-shadow .06s ease;min-width:200px}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #b5560a,0 4px 12px rgba(0,0,0,.4)}
+.btn.ghost{background:linear-gradient(180deg,#5a3f86,#3a2560);color:var(--cream);
+  box-shadow:0 5px 0 #241542,0 10px 22px rgba(0,0,0,.4)}
+.btn.ghost:active{box-shadow:0 1px 0 #241542}
+.btn.small{padding:12px 24px;min-width:0;font-size:15px}
+
+.card{background:linear-gradient(180deg,rgba(46,28,84,.92),rgba(26,17,64,.96));
+  border:1px solid rgba(255,196,61,.35);border-radius:24px;padding:26px 30px;
+  box-shadow:0 20px 60px rgba(0,0,0,.55);max-width:min(92vw,440px);width:100%}
+.card h2{font-size:clamp(24px,6.5vw,34px);color:var(--gold);margin-bottom:4px}
+.card .sub{color:#e0b8d0;font-size:14px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:18px}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 20px}
+.stat{background:rgba(0,0,0,.28);border-radius:14px;padding:14px 10px}
+.stat .k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#c8a4bd}
+.stat .v{font-size:clamp(22px,6vw,30px);font-weight:800;color:var(--cream);
+  font-variant-numeric:tabular-nums;margin-top:2px}
+.stat.wide{grid-column:1/-1}
+.stat.best .v{color:var(--gold)}
+.newbest{display:inline-block;margin-top:2px;font-size:12px;font-weight:800;color:#3a1600;
+  background:var(--gold);padding:3px 10px;border-radius:999px;letter-spacing:.08em}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+
+.hint{font-size:13px;color:#cbb4d6;line-height:1.6;max-width:340px}
+.hint b{color:var(--saffron)}
+.keys{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:4px;font-size:12px;color:#b7a2c8}
+kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-radius:6px;
+  padding:3px 8px;font:600 12px/1 "Trebuchet MS";color:var(--cream)}
+
+/* ---------- in-game HUD ---------- */
+#hud{position:absolute;top:0;left:0;right:0;display:none;justify-content:space-between;
+  align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0;
+  pointer-events:none;color:var(--cream)}
+#hud.show{display:flex}
+.hud-left,.hud-right{display:flex;flex-direction:column;gap:6px}
+.hud-right{align-items:flex-end}
+.pill{background:rgba(20,12,44,.6);backdrop-filter:blur(6px);border-radius:12px;
+  padding:8px 14px;font-weight:800;font-variant-numeric:tabular-nums;
+  box-shadow:0 3px 10px rgba(0,0,0,.35);display:flex;align-items:center;gap:8px}
+.pill .lbl{font-size:10px;letter-spacing:.14em;color:#c8a4bd;font-weight:700}
+.pill.dist .num{font-size:22px;color:#fff}
+.pill.coins .num{font-size:20px;color:var(--gold)}
+#pauseBtn{pointer-events:auto;cursor:pointer;background:rgba(20,12,44,.6);
+  border:none;color:var(--cream);width:42px;height:42px;border-radius:12px;
+  font-size:18px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+#powers{display:flex;gap:6px;margin-top:2px}
+.pw{font-size:11px;font-weight:800;padding:5px 9px;border-radius:999px;color:#2a1200;
+  display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.pw.shield{background:#8ad0ff}.pw.magnet{background:#ff9ec7}.pw.speed{background:#b6ff8a}
+
+.credit{position:absolute;bottom:10px;left:0;right:0;text-align:center;
+  font-size:11px;color:#7a6a95;letter-spacing:.06em}
+.toast{position:absolute;top:82px;left:50%;transform:translateX(-50%);
+  background:rgba(20,12,44,.82);color:var(--cream);padding:10px 18px;border-radius:999px;
+  font-weight:700;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;
+  border:1px solid rgba(255,196,61,.4)}
+.toast.show{opacity:1}
+
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--cream);
+  font-size:14px;letter-spacing:.1em;background:#140d30;z-index:5}
+#loading.hide{display:none}

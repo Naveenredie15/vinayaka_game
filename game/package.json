@@ -1,0 +1,15 @@
+{
+  "name": "vinayaka-run",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vinayaka Run — a simple 2D Ganesh-festival endless-runner web game (vanilla JS + Canvas).",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "check": "node tools/headless_check.mjs",
+    "slice": "cd ../building_images && poetry run python slice_assets.py"
+  },
+  "keywords": ["game", "endless-runner", "canvas", "ganesh", "vinayaka"],
+  "license": "MIT"
+}
