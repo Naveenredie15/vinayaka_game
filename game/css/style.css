@@ -143,7 +143,7 @@ kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-r
 /* Homepage / Title Screen with blurred menu_bg.png background */
 #modal-title-3d{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden;position:fixed;inset:0}
 #modal-title-3d::before{content:'';position:absolute;inset:-20px;
-  background:url('../assets/environment/menu_bg.png') center center / cover no-repeat;
+  background:url('../assets/environment/menu_bg.webp') center center / cover no-repeat;
   filter:blur(6px) brightness(0.82);transform:scale(1.05);z-index:0}
 #modal-title-3d::after{content:'';position:absolute;inset:0;
   background:radial-gradient(circle at center,rgba(14,8,30,0.35) 0%,rgba(10,6,22,0.68) 100%);
