@@ -24,14 +24,15 @@ class Game3D {
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: !this.isMobile,
-      powerPreference: 'high-performance'
+      powerPreference: 'high-performance',
+      precision: this.isMobile ? 'mediump' : 'highp'
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = this.isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMobile ? 1.5 : 2.0));
+    this.renderer.shadowMap.enabled = !this.isMobile;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setPixelRatio(this.isMobile ? 1.0 : Math.min(window.devicePixelRatio, 2.0));
 
     // Camera
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 350);
@@ -60,11 +61,6 @@ class Game3D {
     this.baseSpeed = 22.0;
     this.isBoosting = false;
     this.wobbleTimer = 0;
-
-    // Frame Rate Management (Auto-adjusted: <= 30 FPS for mobile, uncapped/native 60+ FPS for desktop)
-    this.targetFPS = this.isMobile ? 30 : 60;
-    this.lastFrameTime = 0;
-    this.perfSamples = [];
 
     // Road segments & modular variations
     this.roadSegments = [];
@@ -119,8 +115,8 @@ class Game3D {
 
     this.sunLight = new THREE.DirectionalLight(0xfffaed, 2.5);
     this.sunLight.position.set(20, 40, 25);
-    this.sunLight.castShadow = true;
-    const shadowRes = this.isMobile ? 512 : 1024;
+    this.sunLight.castShadow = !this.isMobile;
+    const shadowRes = 1024;
     this.sunLight.shadow.mapSize.width = shadowRes;
     this.sunLight.shadow.mapSize.height = shadowRes;
     this.sunLight.shadow.camera.near = 10;
@@ -170,7 +166,7 @@ class Game3D {
 
   initParticles() {
     // Marigold Petals floating in the air
-    const count = 300;
+    const count = this.isMobile ? 60 : 200;
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
@@ -1294,33 +1290,19 @@ class Game3D {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || w < 768;
-    this.targetFPS = this.isMobile ? Math.min(30, this.targetFPS || 30) : 60;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMobile ? 1.5 : 2.0));
+    this.renderer.setPixelRatio(this.isMobile ? 1.0 : Math.min(window.devicePixelRatio, 2.0));
   }
 
   // -------------------------------------------------------------
   // Main Animation / Game Loop
   // -------------------------------------------------------------
-  animate(timestamp) {
+  animate() {
     requestAnimationFrame(this.animate);
 
-    const now = timestamp || performance.now();
-
-    // Auto-adjust frame rate: Cap mobile to <= 30 FPS, uncapped/native 60+ FPS for desktop
-    if (this.isMobile) {
-      if (!this.lastFrameTime) this.lastFrameTime = now;
-      const elapsed = now - this.lastFrameTime;
-      const frameInterval = 1000 / this.targetFPS; // e.g. 33.3ms for 30fps
-      if (elapsed < frameInterval - 1.5) {
-        return; // Skip frame to maintain <= 30 FPS on mobile
-      }
-      this.lastFrameTime = now - (elapsed % frameInterval);
-    }
-
-    const dt = Math.min(this.clock.getDelta(), 0.1);
+    const dt = Math.min(this.clock.getDelta(), 0.05); // Smooth clamped delta prevents hitching
     const time = this.clock.getElapsedTime();
 
     if (this.state === 'PLAYING' || this.state === 'WOBBLE') {
@@ -1487,19 +1469,16 @@ class Game3D {
         }
       }
 
-      // 6. Animate Floating Petals
+      // 6. Animate Floating Petals (Smooth position offset, zero buffer rebuilds)
       if (this.petals) {
-        const pos = this.petals.geometry.attributes.position.array;
-        for (let i = 0; i < pos.length; i += 3) {
-          pos[i + 1] -= dt * 1.5; // fall gently
-          pos[i + 0] += Math.sin(time + i) * 0.02; // drift
-          // Recycle petal relative to tractor
-          if (pos[i + 1] < 0.2 || pos[i + 2] > playerZ + 10) {
-            pos[i + 1] = 6.0 + Math.random() * 4.0;
-            pos[i + 2] = playerZ - Math.random() * 80.0;
-          }
+        this.petals.position.y -= dt * 1.5;
+        this.petals.position.x = Math.sin(time * 0.8) * 0.5;
+        if (this.petals.position.y < -15.0) {
+          this.petals.position.y = 8.0;
         }
-        this.petals.geometry.attributes.position.needsUpdate = true;
+        if (Math.abs(this.petals.position.z - playerZ) > 60) {
+          this.petals.position.z = playerZ - 30;
+        }
       }
 
       this.updateHUD();
@@ -1523,21 +1502,6 @@ class Game3D {
     }
 
     this.renderer.render(this.scene, this.camera);
-
-    // Auto performance load balancing on mobile (dynamically stays between 24 and 30 FPS)
-    if (this.isMobile) {
-      const renderCost = performance.now() - now;
-      this.perfSamples.push(renderCost);
-      if (this.perfSamples.length > 40) {
-        const avg = this.perfSamples.reduce((a, b) => a + b, 0) / this.perfSamples.length;
-        this.perfSamples = [];
-        if (avg > 26 && this.targetFPS > 24) {
-          this.targetFPS = Math.max(24, this.targetFPS - 2); // throttle down if device is under heavy load
-        } else if (avg < 16 && this.targetFPS < 30) {
-          this.targetFPS = Math.min(30, this.targetFPS + 2); // recover back up to 30 FPS
-        }
-      }
-    }
   }
 }
 
