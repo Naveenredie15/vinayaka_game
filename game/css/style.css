@@ -172,6 +172,20 @@ kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-r
   display:flex;align-items:center;gap:4px}
 .hint-desc{color:#ebdcf9;font-size:clamp(10.5px,2.6vw,12px);text-align:right}
 
+/* Graphics Quality Segmented Selector */
+.graphics-setting-wrap{display:flex;align-items:center;justify-content:center;gap:10px;
+  margin-bottom:clamp(12px,2vh,18px)}
+.graphics-setting-wrap.in-pause{margin-top:4px;margin-bottom:14px}
+.graphics-label{font-size:clamp(11.5px,2.8vw,13px);font-weight:700;color:#ffd043;letter-spacing:.02em}
+.graphics-toggle{display:inline-flex;background:rgba(0,0,0,0.48);border:1px solid rgba(255,196,61,0.35);
+  border-radius:999px;padding:3px;gap:2px}
+.gfx-btn{background:transparent;border:none;outline:none;color:#d2c4e6;
+  font-size:clamp(11px,2.7vw,12.5px);font-weight:700;padding:5px 12px;border-radius:999px;
+  cursor:pointer;transition:all .15s ease;-webkit-user-select:none;user-select:none}
+.gfx-btn:active{transform:scale(0.95)}
+.gfx-btn.active{background:linear-gradient(180deg,#ffd45e,#ff9a26);color:#3a1600;
+  box-shadow:0 2px 6px rgba(255,160,30,0.4)}
+
 /* Open Source 3D Models Notice (Tiny & subtle at bottom of screen) */
 .screen-bottom-disclaimer{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);left:0;right:0;
   text-align:center;font-size:8px;color:rgba(255,255,255,0.28);letter-spacing:.02em;pointer-events:none;
