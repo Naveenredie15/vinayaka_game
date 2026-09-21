@@ -426,9 +426,17 @@ class Game3D {
         inst.position.set(cx, 0, -i * this.buildingSpacing);
         inst.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; // face the road
         inst.userData.baseX = cx;        // bent in JS (see recycleBuildings)
+        inst.userData.initialZ = -i * this.buildingSpacing;
         this.scene.add(inst);
         this.buildings.push(inst);
       }
+    }
+  }
+
+  resetBuildingRows() {
+    if (!this.buildings) return;
+    for (const b of this.buildings) {
+      b.position.set(b.userData.baseX, 0, b.userData.initialZ);
     }
   }
 
@@ -929,11 +937,21 @@ class Game3D {
           prop.userData.jsCurve = true; prop.userData.baseX = cx;
         } else {
           prop = this.createLampPostProp();               // shader handles curve
-          prop.position.set(side * 7.6, 0, z);
+          const cx = side * 7.6;
+          prop.position.set(cx, 0, z);
+          prop.userData.baseX = cx;
         }
+        prop.userData.initialZ = z;
         this.scene.add(prop);
         this.props.push(prop);
       }
+    }
+  }
+
+  resetRoadsideProps() {
+    if (!this.props) return;
+    for (const p of this.props) {
+      p.position.set(p.userData.baseX, 0, p.userData.initialZ);
     }
   }
 
@@ -1126,16 +1144,29 @@ class Game3D {
     this.collectibles = [];
     this.obstacles = [];
 
-    // Reset tractor position
+    // Reset tractor position & orientation
     if (this.tractor) {
       this.tractor.position.set(0, 0, 0);
+      this.tractor.rotation.set(0, 0, 0);
     }
     this.spawnZ = -30;
 
-    // Reset Road Segments
+    // Reset Camera & Road Curvature
+    this.camera.position.set(0, 5.6, 8.5);
+    this.camera.rotation.set(0, 0, 0);
+    this.curveX = 0.0;
+    this.targetCurveX = 0.0;
+    this.uCurveX.value = 0.0;
+    this.curveState = 'STRAIGHT';
+    this.lastTurn = 'RIGHT';
+    this.curveTimer = 2.0;
+
+    // Reset Road Segments, Buildings & Props
     for (let i = 0; i < this.roadSegments.length; i++) {
       this.roadSegments[i].position.set(0, 0, -i * this.roadSegmentLength);
     }
+    this.resetBuildingRows();
+    this.resetRoadsideProps();
 
     // Hide modals
     document.getElementById('modal-title-3d').style.display = 'none';
@@ -1166,11 +1197,20 @@ class Game3D {
       this.tractor.position.set(0, 0, 0);
       this.tractor.rotation.set(0, 0, 0);
     }
+    this.camera.position.set(0, 5.6, 8.5);
+    this.camera.rotation.set(0, 0, 0);
+    this.curveX = 0.0;
+    this.targetCurveX = 0.0;
+    this.uCurveX.value = 0.0;
+    this.curveState = 'STRAIGHT';
+    this.lastTurn = 'RIGHT';
+    this.curveTimer = 2.0;
+
     for (let i = 0; i < this.roadSegments.length; i++) {
       this.roadSegments[i].position.set(0, 0, -i * this.roadSegmentLength);
     }
-    this.camera.position.set(0, 5.6, 8.5);
-    this.camera.rotation.set(0, 0, 0);
+    this.resetBuildingRows();
+    this.resetRoadsideProps();
 
     document.getElementById('modal-title-3d').style.display = 'flex';
     document.getElementById('modal-pause-3d').style.display = 'none';
