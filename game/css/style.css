@@ -122,9 +122,6 @@ kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-r
 .hud-stat-val{font-size:18px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;line-height:1.1}
 .hud-stat-val.gold{color:#ffd043;text-shadow:0 0 10px rgba(255,208,67,0.5)}
 
-.joy-meter-wrap{display:flex;flex-direction:column;gap:4px;width:75px}
-.joy-meter-bg{width:100%;height:8px;background:rgba(0,0,0,0.5);border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,0.15)}
-#val-joy-bar{height:100%;width:100%;background:#10b981;border-radius:999px;transition:width .2s ease,background-color .3s ease}
 
 /* Dedicated Large Action Buttons (Pause & Audio) */
 .hud-actions-wrap{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-shrink:0}
@@ -184,7 +181,6 @@ kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-r
   .hud-card{padding:4px 7px;gap:5px;border-radius:10px}
   .hud-stat-label{font-size:7.5px;letter-spacing:.04em}
   .hud-stat-val{font-size:14px}
-  .joy-meter-wrap{width:50px}
   .hud-action-btn{width:38px;height:38px;font-size:17px;border-radius:10px}
   .modal-overlay{padding:12px}
   .modal-box{padding:24px 18px;border-radius:22px;max-width:100%}
