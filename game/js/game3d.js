@@ -52,13 +52,12 @@ class Game3D {
     this.score = 0;
     this.distance = 0;
     this.laddus = 0;
-    this.bappaJoy = 100; // 0 - 100
     this.obstacleHits = 0;
     this.maxObstacleHits = 3;
+    this.boostLadduCost = 3;
     this.startSpeed = 22.0;
     this.speed = 22.0; // Units per second
     this.baseSpeed = 22.0;
-    this.maxSpeed = 44.0;
     this.isBoosting = false;
     this.wobbleTimer = 0;
 
@@ -1120,12 +1119,16 @@ class Game3D {
 
   boost() {
     if (this.isBoosting) return;
+    if (this.laddus < this.boostLadduCost) {
+      if (typeof SFX !== 'undefined') SFX.thud();
+      return;
+    }
+    this.laddus -= this.boostLadduCost;
     this.isBoosting = true;
-    this.speed = this.maxSpeed;
+    this.updateHUD();
     if (typeof SFX !== 'undefined') SFX.collect(5);
     setTimeout(() => {
       this.isBoosting = false;
-      this.speed = this.baseSpeed;
     }, 1800);
   }
 
@@ -1134,7 +1137,6 @@ class Game3D {
     this.score = 0;
     this.distance = 0;
     this.laddus = 0;
-    this.bappaJoy = 100;
     this.obstacleHits = 0;
     this.baseSpeed = this.startSpeed;
     this.speed = this.startSpeed;
@@ -1247,7 +1249,6 @@ class Game3D {
     this.state = 'WOBBLE';
     this.wobbleTimer = 0.55;
     this.obstacleHits++;
-    this.bappaJoy = Math.max(0, Math.round((1 - this.obstacleHits / this.maxObstacleHits) * 100));
 
     // Note: Do not reduce speed on obstacle hit (speed is preserved)
 
@@ -1273,18 +1274,10 @@ class Game3D {
       obsEl.textContent = `${this.obstacleHits}/${this.maxObstacleHits}`;
       obsEl.style.color = this.obstacleHits === 0 ? '#10b981' : (this.obstacleHits === 1 ? '#f59e0b' : '#ef4444');
     }
-    
-    // Joy Meter Bar
-    const joyBar = document.getElementById('val-joy-bar');
-    if (joyBar) {
-      joyBar.style.width = `${this.bappaJoy}%`;
-      if (this.bappaJoy > 50) {
-        joyBar.style.backgroundColor = '#10b981';
-      } else if (this.bappaJoy > 25) {
-        joyBar.style.backgroundColor = '#f59e0b';
-      } else {
-        joyBar.style.backgroundColor = '#ef4444';
-      }
+
+    const boostBtn = document.getElementById('btn-boost');
+    if (boostBtn) {
+      boostBtn.style.opacity = this.laddus >= this.boostLadduCost ? '1.0' : '0.45';
     }
   }
 
@@ -1318,9 +1311,9 @@ class Game3D {
       this.distance += forwardDist;
       this.score += forwardDist * 1.5;
 
-      // Gradually increase speed as distance increases (smooth ramp up from 22 to 40)
-      this.baseSpeed = Math.min(this.maxSpeed - 4, this.startSpeed + this.distance * 0.014);
-      if (!this.isBoosting) this.speed = this.baseSpeed;
+      // Continuously increase speed as distance increases (no fixed max ceiling)
+      this.baseSpeed = this.startSpeed + this.distance * 0.012;
+      this.speed = this.isBoosting ? this.baseSpeed + 14.0 : this.baseSpeed;
 
       // Wobble timer recovery
       if (this.state === 'WOBBLE') {
@@ -1335,7 +1328,7 @@ class Game3D {
       this.tractorTilt += (0.0 - this.tractorTilt) * 8.0 * dt;
 
       // Steady ride: keep the tractor mostly planted, just a faint engine vibration.
-      const speedN = this.speed / this.maxSpeed;
+      const speedN = Math.min(1.0, (this.speed - this.startSpeed) / 25.0);
       const bobAmp = 0.006 + speedN * 0.01;
       const engineBob = Math.sin(time * (28 + speedN * 14)) * bobAmp; // subtle fast vibration
       const engineRoll = Math.sin(time * 20) * 0.004;
