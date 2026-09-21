@@ -4,6 +4,7 @@
 *.jpeg
 *.gif
 *.webp
+!game/assets/environment/menu_bg.png
 
 # OS
 .DS_Store
@@ -22,3 +23,6 @@ __pycache__/
 
 # Backup directories
 _unused_images_backup/
+
+# Raw downloaded 3D source assets (processed/copied to game/assets/ if used)
+building_images/*.glb
