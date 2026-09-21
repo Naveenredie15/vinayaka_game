@@ -61,6 +61,11 @@ class Game3D {
     this.isBoosting = false;
     this.wobbleTimer = 0;
 
+    // Frame Rate Management (Auto-adjusted: <= 30 FPS for mobile, uncapped/native 60+ FPS for desktop)
+    this.targetFPS = this.isMobile ? 30 : 60;
+    this.lastFrameTime = 0;
+    this.perfSamples = [];
+
     // Road segments & modular variations
     this.roadSegments = [];
     this.roadSegmentLength = 40.0;
@@ -1289,6 +1294,7 @@ class Game3D {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || w < 768;
+    this.targetFPS = this.isMobile ? Math.min(30, this.targetFPS || 30) : 60;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -1298,8 +1304,21 @@ class Game3D {
   // -------------------------------------------------------------
   // Main Animation / Game Loop
   // -------------------------------------------------------------
-  animate() {
+  animate(timestamp) {
     requestAnimationFrame(this.animate);
+
+    const now = timestamp || performance.now();
+
+    // Auto-adjust frame rate: Cap mobile to <= 30 FPS, uncapped/native 60+ FPS for desktop
+    if (this.isMobile) {
+      if (!this.lastFrameTime) this.lastFrameTime = now;
+      const elapsed = now - this.lastFrameTime;
+      const frameInterval = 1000 / this.targetFPS; // e.g. 33.3ms for 30fps
+      if (elapsed < frameInterval - 1.5) {
+        return; // Skip frame to maintain <= 30 FPS on mobile
+      }
+      this.lastFrameTime = now - (elapsed % frameInterval);
+    }
 
     const dt = Math.min(this.clock.getDelta(), 0.1);
     const time = this.clock.getElapsedTime();
@@ -1434,7 +1453,6 @@ class Game3D {
           item.userData.collected = true;
           this.laddus += 1;
           this.score += 50;
-          this.bappaJoy = Math.min(100, this.bappaJoy + 4);
           if (typeof SFX !== 'undefined') SFX.collect(Math.min(6, this.laddus % 6 + 1));
           this.scene.remove(item);
           this.collectibles.splice(i, 1);
@@ -1505,6 +1523,21 @@ class Game3D {
     }
 
     this.renderer.render(this.scene, this.camera);
+
+    // Auto performance load balancing on mobile (dynamically stays between 24 and 30 FPS)
+    if (this.isMobile) {
+      const renderCost = performance.now() - now;
+      this.perfSamples.push(renderCost);
+      if (this.perfSamples.length > 40) {
+        const avg = this.perfSamples.reduce((a, b) => a + b, 0) / this.perfSamples.length;
+        this.perfSamples = [];
+        if (avg > 26 && this.targetFPS > 24) {
+          this.targetFPS = Math.max(24, this.targetFPS - 2); // throttle down if device is under heavy load
+        } else if (avg < 16 && this.targetFPS < 30) {
+          this.targetFPS = Math.min(30, this.targetFPS + 2); // recover back up to 30 FPS
+        }
+      }
+    }
   }
 }
 
