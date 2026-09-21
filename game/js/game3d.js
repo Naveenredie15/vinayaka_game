@@ -54,7 +54,7 @@ class Game3D {
     this.laddus = 0;
     this.obstacleHits = 0;
     this.maxObstacleHits = 3;
-    this.boostLadduCost = 3;
+    this.boostLadduCost = 20;
     this.startSpeed = 22.0;
     this.speed = 22.0; // Units per second
     this.baseSpeed = 22.0;
