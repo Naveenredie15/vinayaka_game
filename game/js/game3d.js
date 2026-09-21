@@ -53,9 +53,12 @@ class Game3D {
     this.distance = 0;
     this.laddus = 0;
     this.bappaJoy = 100; // 0 - 100
+    this.obstacleHits = 0;
+    this.maxObstacleHits = 3;
+    this.startSpeed = 22.0;
     this.speed = 22.0; // Units per second
     this.baseSpeed = 22.0;
-    this.maxSpeed = 38.0;
+    this.maxSpeed = 44.0;
     this.isBoosting = false;
     this.wobbleTimer = 0;
 
@@ -1132,7 +1135,9 @@ class Game3D {
     this.distance = 0;
     this.laddus = 0;
     this.bappaJoy = 100;
-    this.speed = this.baseSpeed;
+    this.obstacleHits = 0;
+    this.baseSpeed = this.startSpeed;
+    this.speed = this.startSpeed;
     this.currentLane = 0;
     this.tractorTargetX = this.lanes[0];
     this.tractorX = this.lanes[0];
@@ -1231,6 +1236,8 @@ class Game3D {
 
     document.getElementById('go-final-score').textContent = this.score.toLocaleString();
     document.getElementById('go-final-laddus').textContent = this.laddus.toString();
+    const obsGo = document.getElementById('go-final-obstacles');
+    if (obsGo) obsGo.textContent = `${this.obstacleHits}/${this.maxObstacleHits}`;
     document.getElementById('go-high-score').textContent = Math.max(high, this.score).toLocaleString();
     document.getElementById('modal-gameover-3d').style.display = 'flex';
     document.getElementById('mobile-controls-3d').style.display = 'none';
@@ -1239,8 +1246,10 @@ class Game3D {
   wobbleHit() {
     this.state = 'WOBBLE';
     this.wobbleTimer = 0.55;
-    this.bappaJoy = Math.max(0, this.bappaJoy - 25);
-    this.speed = Math.max(12, this.speed * 0.65);
+    this.obstacleHits++;
+    this.bappaJoy = Math.max(0, Math.round((1 - this.obstacleHits / this.maxObstacleHits) * 100));
+
+    // Note: Do not reduce speed on obstacle hit (speed is preserved)
 
     if (typeof SFX !== 'undefined') SFX.thud();
 
@@ -1250,7 +1259,7 @@ class Game3D {
 
     this.updateHUD();
 
-    if (this.bappaJoy <= 0) {
+    if (this.obstacleHits >= this.maxObstacleHits) {
       setTimeout(() => this.gameOver(), 400);
     }
   }
@@ -1258,6 +1267,12 @@ class Game3D {
   updateHUD() {
     document.getElementById('val-score').textContent = Math.floor(this.score).toLocaleString();
     document.getElementById('val-laddus').textContent = this.laddus.toString();
+
+    const obsEl = document.getElementById('val-obstacles');
+    if (obsEl) {
+      obsEl.textContent = `${this.obstacleHits}/${this.maxObstacleHits}`;
+      obsEl.style.color = this.obstacleHits === 0 ? '#10b981' : (this.obstacleHits === 1 ? '#f59e0b' : '#ef4444');
+    }
     
     // Joy Meter Bar
     const joyBar = document.getElementById('val-joy-bar');
@@ -1303,8 +1318,8 @@ class Game3D {
       this.distance += forwardDist;
       this.score += forwardDist * 1.5;
 
-      // Base speed increases gently over time
-      this.baseSpeed = Math.min(this.maxSpeed - 5, 22.0 + this.distance * 0.008);
+      // Gradually increase speed as distance increases (smooth ramp up from 22 to 40)
+      this.baseSpeed = Math.min(this.maxSpeed - 4, this.startSpeed + this.distance * 0.014);
       if (!this.isBoosting) this.speed = this.baseSpeed;
 
       // Wobble timer recovery
