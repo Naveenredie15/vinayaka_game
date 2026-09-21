@@ -4,7 +4,7 @@
 *.jpeg
 *.gif
 *.webp
-!game/assets/environment/menu_bg.png
+!game/assets/environment/menu_bg.webp
 
 # OS
 .DS_Store
