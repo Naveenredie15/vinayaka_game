@@ -180,6 +180,12 @@ kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-r
 .modal-btn-row .btn{flex:1 1 0;min-width:0;padding:14px 10px;font-size:clamp(13px,3.6vw,16px);white-space:nowrap}
 
 @media (max-width:480px){
+  #hud-3d{top:8px;left:8px;right:8px;gap:4px}
+  .hud-card{padding:4px 7px;gap:5px;border-radius:10px}
+  .hud-stat-label{font-size:7.5px;letter-spacing:.04em}
+  .hud-stat-val{font-size:14px}
+  .joy-meter-wrap{width:50px}
+  .hud-action-btn{width:38px;height:38px;font-size:17px;border-radius:10px}
   .modal-overlay{padding:12px}
   .modal-box{padding:24px 18px;border-radius:22px;max-width:100%}
   .modal-title{font-size:24px}
