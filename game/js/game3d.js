@@ -21,18 +21,22 @@ class Game3D {
 
     this.isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
 
+    // Graphics Quality Preset ('low', 'medium', 'high')
+    const savedQuality = localStorage.getItem('vny_graphics_quality');
+    this.graphicsQuality = savedQuality || (this.isMobile ? 'medium' : 'high');
+
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: !this.isMobile,
+      antialias: this.graphicsQuality !== 'low',
       powerPreference: 'high-performance',
-      precision: this.isMobile ? 'mediump' : 'highp'
+      precision: this.graphicsQuality === 'low' ? 'mediump' : 'highp'
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.renderer.shadowMap.enabled = !this.isMobile;
+    this.renderer.shadowMap.enabled = this.graphicsQuality === 'high';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(this.isMobile ? 1.0 : Math.min(window.devicePixelRatio, 2.0));
+    this.updatePixelRatio();
 
     // Camera
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 350);
@@ -115,7 +119,7 @@ class Game3D {
 
     this.sunLight = new THREE.DirectionalLight(0xfffaed, 2.5);
     this.sunLight.position.set(20, 40, 25);
-    this.sunLight.castShadow = !this.isMobile;
+    this.sunLight.castShadow = this.graphicsQuality === 'high';
     const shadowRes = 1024;
     this.sunLight.shadow.mapSize.width = shadowRes;
     this.sunLight.shadow.mapSize.height = shadowRes;
@@ -166,7 +170,7 @@ class Game3D {
 
   initParticles() {
     // Marigold Petals floating in the air
-    const count = this.isMobile ? 60 : 200;
+    const count = this.graphicsQuality === 'low' ? 40 : (this.graphicsQuality === 'medium' ? 100 : 250);
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
@@ -219,6 +223,7 @@ class Game3D {
     });
 
     this.petals = new THREE.Points(geometry, material);
+    this.petals.visible = this.graphicsQuality !== 'low';
     this.scene.add(this.petals);
   }
 
@@ -1080,6 +1085,15 @@ class Game3D {
         document.getElementById('btn-audio-toggle').textContent = muted ? '🔇' : '🔊';
       }
     });
+
+    // Graphics Quality Selector buttons (both title screen and pause menu)
+    document.querySelectorAll('.gfx-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const quality = e.currentTarget.getAttribute('data-quality');
+        if (quality) this.setGraphicsQuality(quality);
+      });
+    });
+    this.updateGraphicsUI();
   }
 
   togglePause() {
@@ -1093,6 +1107,7 @@ class Game3D {
   pauseGame() {
     this.previousState = this.state;
     this.state = 'PAUSED';
+    this.updateGraphicsUI();
     const pauseModal = document.getElementById('modal-pause-3d');
     if (pauseModal) pauseModal.style.display = 'flex';
     const pauseBtn = document.getElementById('btn-pause-toggle');
@@ -1286,6 +1301,52 @@ class Game3D {
     this.onResize();
   }
 
+  updatePixelRatio() {
+    let pr = 1.0;
+    if (this.graphicsQuality === 'high') {
+      pr = Math.min(window.devicePixelRatio || 1, 2.0);
+    } else if (this.graphicsQuality === 'medium') {
+      pr = Math.min(window.devicePixelRatio || 1, 1.35);
+    } else {
+      pr = 1.0;
+    }
+    this.renderer.setPixelRatio(pr);
+  }
+
+  setGraphicsQuality(quality) {
+    if (!['low', 'medium', 'high'].includes(quality)) return;
+    this.graphicsQuality = quality;
+    try {
+      localStorage.setItem('vny_graphics_quality', quality);
+    } catch (e) {}
+
+    this.updatePixelRatio();
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h);
+
+    const hasShadows = this.graphicsQuality === 'high';
+    this.renderer.shadowMap.enabled = hasShadows;
+    if (this.sunLight) {
+      this.sunLight.castShadow = hasShadows;
+    }
+    if (this.petals) {
+      this.petals.visible = this.graphicsQuality !== 'low';
+    }
+
+    this.updateGraphicsUI();
+  }
+
+  updateGraphicsUI() {
+    document.querySelectorAll('.gfx-btn').forEach(btn => {
+      if (btn.getAttribute('data-quality') === this.graphicsQuality) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+  }
+
   onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -1293,7 +1354,7 @@ class Game3D {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(this.isMobile ? 1.0 : Math.min(window.devicePixelRatio, 2.0));
+    this.updatePixelRatio();
   }
 
   // -------------------------------------------------------------
