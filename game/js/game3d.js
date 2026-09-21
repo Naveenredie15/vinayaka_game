@@ -99,7 +99,6 @@ class Game3D {
     this.initLights();
     this.initSky();
     this.initGroundFill();
-    this.initParticles();
     // Roadside props are set up after assets load (they use the tree GLBs).
     this.initUI();
     this.setupEvents();
@@ -166,65 +165,6 @@ class Game3D {
     this.groundFill.position.y = -0.06; // just below the road so the road wins
     this.groundFill.receiveShadow = true;
     this.scene.add(this.groundFill);
-  }
-
-  initParticles() {
-    // Marigold Petals floating in the air
-    const count = this.graphicsQuality === 'low' ? 40 : (this.graphicsQuality === 'medium' ? 100 : 250);
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const scales = new Float32Array(count);
-
-    const palette = [
-      new THREE.Color(0xffaa00), // Marigold orange
-      new THREE.Color(0xffd700), // Yellow
-      new THREE.Color(0xee3322), // Vermillion red
-      new THREE.Color(0xff7722), // Tangerine
-    ];
-
-    for (let i = 0; i < count; i++) {
-      positions[i * 3 + 0] = (Math.random() - 0.5) * 24;
-      positions[i * 3 + 1] = Math.random() * 8 + 0.5;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 120;
-
-      const col = palette[Math.floor(Math.random() * palette.length)];
-      colors[i * 3 + 0] = col.r;
-      colors[i * 3 + 1] = col.g;
-      colors[i * 3 + 2] = col.b;
-
-      scales[i] = Math.random() * 0.25 + 0.15;
-    }
-
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-    // Circle petal canvas texture
-    const canvas = document.createElement('canvas');
-    canvas.width = 32; canvas.height = 32;
-    const ctx = canvas.getContext('2d');
-    const rad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    rad.addColorStop(0, 'rgba(255,255,255,1)');
-    rad.addColorStop(0.7, 'rgba(255,255,255,0.8)');
-    rad.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = rad;
-    ctx.beginPath();
-    ctx.arc(16, 16, 15, 0, Math.PI * 2);
-    ctx.fill();
-
-    const texture = new THREE.CanvasTexture(canvas);
-    const material = new THREE.PointsMaterial({
-      size: 0.35,
-      map: texture,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false
-    });
-
-    this.petals = new THREE.Points(geometry, material);
-    this.petals.visible = this.graphicsQuality !== 'low';
-    this.scene.add(this.petals);
   }
 
   applyWorldCurve(material) {
@@ -1330,9 +1270,6 @@ class Game3D {
     if (this.sunLight) {
       this.sunLight.castShadow = hasShadows;
     }
-    if (this.petals) {
-      this.petals.visible = this.graphicsQuality !== 'low';
-    }
 
     this.updateGraphicsUI();
   }
@@ -1527,18 +1464,6 @@ class Game3D {
         if (obs.position.z > playerZ + 15) {
           this.scene.remove(obs);
           this.obstacles.splice(i, 1);
-        }
-      }
-
-      // 6. Animate Floating Petals (Smooth position offset, zero buffer rebuilds)
-      if (this.petals) {
-        this.petals.position.y -= dt * 1.5;
-        this.petals.position.x = Math.sin(time * 0.8) * 0.5;
-        if (this.petals.position.y < -15.0) {
-          this.petals.position.y = 8.0;
-        }
-        if (Math.abs(this.petals.position.z - playerZ) > 60) {
-          this.petals.position.z = playerZ - 30;
         }
       }
 
