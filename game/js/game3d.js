@@ -36,8 +36,8 @@ class Game3D {
     this.camera.position.copy(this.camTargetPos);
 
     // Gameplay Lanes (Left, Center, Right)
-    this.lanes = [-3.4, 0.0, 3.4];
-    this.currentLane = 1; // 0=Left, 1=Center, 2=Right
+    this.lanes = [-2.1, 2.1]; // 2-way road (Left, Right)
+    this.currentLane = 0; // 0=Left, 1=Right
     this.tractorTargetX = 0;
     this.tractorX = 0;
     this.tractorY = 0;
@@ -90,7 +90,7 @@ class Game3D {
     this.initSky();
     this.initGroundFill();
     this.initParticles();
-    this.initRoadsideProps();
+    // Roadside props are set up after assets load (they use the tree GLBs).
     this.initUI();
     this.setupEvents();
     this.loadAssets();
@@ -272,6 +272,8 @@ class Game3D {
         const blockScene = gltf.scene;
         blockScene.traverse((child) => {
           if (child.isMesh) {
+            // Hide the flat facade walls — real 3D buildings line the sides now.
+            if (/Wall/i.test(child.name)) { child.visible = false; return; }
             child.receiveShadow = true;
             if (child.material) {
               child.material.roughness = 0.85;
@@ -294,32 +296,63 @@ class Game3D {
         this.roadSegments.push(seg);
       }
 
-      // 2. Load 3D Tractor Vehicle
+      // 2. Load real 3D Tractor + Trailer, seat the Ganesha idol on the trolley.
+      // Outer group = this.tractor (gets the drive animation). Inner = the model,
+      // oriented+scaled so its base animation rotations don't fight orientation.
       if (loadingEl) loadingEl.textContent = 'Loading Lord Ganesha’s Tractor…';
-      const tractorGltf = await this.loader.loadAsync('assets/characters/tractor_3d.glb');
-      this.tractor = tractorGltf.scene;
-
-      const texLoader = new THREE.TextureLoader();
-      this.tractorTexStraight = texLoader.load('images/tractor_straight.png');
-      this.tractorTexStraight.colorSpace = THREE.SRGBColorSpace;
-      this.tractorTexStraight.flipY = false;
-
       this.wheels = [];
-      this.tractor.traverse((child) => {
-        if (child.isMesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
-          if (child.material && (child.name.includes('TractorRear') || child.name.includes('Plate') || child.material.name.includes('Rear'))) {
-            child.material.transparent = true;
-            child.material.alphaTest = 0.5;
-            child.material.map = this.tractorTexStraight;
-            child.material.needsUpdate = true;
-          }
+      this.tractor = new THREE.Group();
+
+      const tGltf = await this.loader.loadAsync('assets/characters/tractor_new.glb');
+      const { wrap: tInner, size: tSize } = this.wrapCentered(tGltf.scene);
+      tInner.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+      const targetLen = 6.8;
+      const lengthAxisX = tSize.x >= tSize.z;
+      const tScale = targetLen / Math.max(tSize.x, tSize.z);
+      tInner.scale.setScalar(tScale);
+      // Face forward (front down the road, trolley toward the camera)
+      tInner.rotation.y = lengthAxisX ? -Math.PI / 2 : Math.PI;
+      this.tractor.add(tInner);
+      this.tractorLen = targetLen;
+      this.tractorHeight = tSize.y * tScale;
+
+      // Ganesha idol on the trolley (toward the camera, facing the player)
+      try {
+        const gGltf = await this.loader.loadAsync('assets/characters/ganesha.glb');
+        const { wrap: idol, size: gSize } = this.wrapCentered(gGltf.scene);
+        idol.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+        const idolScale = 2.0 / Math.max(0.1, gSize.y);
+        idol.scale.setScalar(idolScale);
+        idol.position.set(0, this.tractorHeight * 0.36, targetLen * 0.28); // base tucked into the trolley
+        idol.rotation.y = Math.PI; // face back toward the camera
+        this.tractor.add(idol);
+        this.ganeshaIdol = idol;
+
+        // Load 3D banana leaf model for idol backdrop & sides
+        let bananaLeafModel = null;
+        try {
+          const leafGltf = await this.loader.loadAsync('assets/characters/banana_leaf.glb');
+          bananaLeafModel = leafGltf.scene;
+        } catch (le) {
+          console.warn('Banana leaf GLB not loaded', le);
         }
-      });
+
+        // Festive marigold decoration + banana leaves around the idol on the trolley
+        const decor = this.createIdolDecorations(idolScale * gSize.y, bananaLeafModel);
+        decor.position.copy(idol.position);
+        this.tractor.add(decor);
+        this.idolDecor = decor;
+      } catch (e) { console.warn('Ganesha idol not loaded', e); }
 
       this.tractor.position.set(0, 0, 0);
       this.scene.add(this.tractor);
+
+      // 3D side buildings + roadside trees/lamps
+      await this.loadBuildings();
+      this.initBuildingRows();
+      await this.loadTreeModels();
+      await this.loadStallModels();
+      this.initRoadsideProps();
 
       if (loadingEl) loadingEl.style.display = 'none';
       this.updateHUD();
@@ -334,47 +367,61 @@ class Game3D {
   // -------------------------------------------------------------
   // Roadside Buildings (real 3D geometry lining the avenue)
   // -------------------------------------------------------------
-  async loadBuildings() {
-    const files = ['house_a', 'house_b', 'house_c', 'house_d', 'house_e', 'house_f'];
-    const targetHeight = 7.0; // scale every house to a consistent street height
-    this.buildingTemplates = [];
+  // Wrap a loaded GLB so its footprint is centred on the origin and its base
+  // sits at y=0 — makes placement (and thus road/sidewalk clearance) predictable.
+  wrapCentered(scene) {
+    const box = new THREE.Box3().setFromObject(scene);
+    const c = new THREE.Vector3(); box.getCenter(c);
+    const size = new THREE.Vector3(); box.getSize(size);
+    scene.position.set(-c.x, -box.min.y, -c.z);
+    const wrap = new THREE.Group();
+    wrap.add(scene);
+    return { wrap, size };
+  }
 
-    for (const f of files) {
-      const gltf = await this.loader.loadAsync(`assets/environment/buildings/${f}.glb`);
-      const scene = gltf.scene;
-      scene.traverse((child) => {
-        if (child.isMesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
-          if (child.material) this.applyWorldCurve(child.material);
-        }
-      });
-      // measure and normalise height
-      const box = new THREE.Box3().setFromObject(scene);
-      const size = new THREE.Vector3(); box.getSize(size);
-      const scale = targetHeight / Math.max(0.1, size.y);
-      this.buildingTemplates.push({ scene, scale, depth: Math.max(size.x, size.z) * scale });
+  async loadBuildings() {
+    // Downloaded game-ready building GLBs. Scaled per-model to a target height,
+    // rotated to face the road, and (because they're scaled/rotated) bent along
+    // curves in JS — never via the vertex shader.
+    const cfg = [
+      { file: 'bld_house', height: 9.5 },
+      { file: 'bld_cinema', height: 12.0 },
+      { file: 'bld_inn', height: 8.5 },
+      { file: 'bld_residential', height: 6.5 }  // smaller house for variety
+    ];
+    this.buildingTemplates = [];
+    for (const c of cfg) {
+      try {
+        const gltf = await this.loader.loadAsync(`assets/environment/buildings/${c.file}.glb`);
+        const scene = gltf.scene;
+        scene.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
+        const { wrap, size } = this.wrapCentered(scene);
+        const scale = c.height / Math.max(0.1, size.y);
+        this.buildingTemplates.push({
+          wrap, scale,
+          depthX: size.z * scale       // extent into X after a 90° facing rotation
+        });
+      } catch (e) { /* file missing — skip */ }
     }
   }
 
   initBuildingRows() {
     if (!this.buildingTemplates || !this.buildingTemplates.length) return;
     this.buildings = [];
-    this.buildingSpacing = 8.5;
-    this.buildingCount = 26;             // per side
+    this.buildingSpacing = 13.0;         // uniform street rhythm
+    this.buildingCount = 20;             // per side
     this.buildingPoolDepth = this.buildingSpacing * this.buildingCount;
-    const roadEdge = 7.0;
+    const innerFace = 9.2;               // set back behind the sidewalk + stalls
 
     for (const side of [-1, 1]) {
       for (let i = 0; i < this.buildingCount; i++) {
-        const t = this.buildingTemplates[(i + (side > 0 ? 3 : 0)) % this.buildingTemplates.length];
-        const inst = t.scene.clone();
+        const t = this.buildingTemplates[(i + (side > 0 ? 1 : 0)) % this.buildingTemplates.length];
+        const inst = t.wrap.clone();
         inst.scale.setScalar(t.scale);
-        // seat the inner face just outside the road edge
-        const cx = roadEdge + t.depth * 0.5 + 0.3;
-        inst.position.set(side * cx, 0, -i * this.buildingSpacing);
-        // present a face to the street; mirror the two sides
-        inst.rotation.y = (side < 0 ? -1 : 1) * Math.PI / 2;
+        const cx = side * (innerFace + t.depthX * 0.5); // inner face at innerFace
+        inst.position.set(cx, 0, -i * this.buildingSpacing);
+        inst.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; // face the road
+        inst.userData.baseX = cx;        // bent in JS (see recycleBuildings)
         this.scene.add(inst);
         this.buildings.push(inst);
       }
@@ -384,9 +431,11 @@ class Game3D {
   recycleBuildings(camZ) {
     if (!this.buildings) return;
     for (const b of this.buildings) {
-      if (b.position.z > camZ + 15) {
-        b.position.z -= this.buildingPoolDepth; // keep the lattice, send far ahead
+      if (b.position.z > camZ + 18) {
+        b.position.z -= this.buildingPoolDepth;
       }
+      const cd = Math.max(0, -(b.position.z - camZ));
+      b.position.x = b.userData.baseX + this.uCurveX.value * cd * cd;
     }
   }
 
@@ -494,9 +543,9 @@ class Game3D {
 
     } else {
       // Rubber speed breaker — low rounded ridge, alternating yellow/black
-      const r = 0.34;              // bump height / radius
-      const totalLen = 3.4;        // spans a lane across X
-      const segCount = 7;          // alternating colour segments
+      const r = 0.2;               // low flat bump (~3% of its length), half-buried
+      const totalLen = 6.4;        // spans the half-road (road floor is ±7.0), touching the edge
+      const segCount = 16;         // alternating colour segments
       const segLen = totalLen / segCount;
 
       const yellowMat = new THREE.MeshStandardMaterial({
@@ -541,6 +590,112 @@ class Game3D {
         bolt.position.set(-totalLen / 2 + segLen * b, r - 0.02, 0.06);
         group.add(bolt);
       }
+    }
+
+    return group;
+  }
+
+  // Festive marigold flowers ringing Lord Ganesha on the trolley.
+  // Origin (0,0,0) sits at the idol's base; idolHeight is the idol's world height.
+  createIdolDecorations(idolHeight = 2.0, leafModel = null) {
+    const group = new THREE.Group();
+
+    // Shared low-poly flower geometry + festival palette (kept light)
+    const petalGeom = new THREE.IcosahedronGeometry(0.11, 0);
+    const coreGeom = new THREE.SphereGeometry(0.05, 6, 6);
+    const palette = [0xffa000, 0xffd21a, 0xe23b1e, 0xff7722];
+    const mats = palette.map((c) => new THREE.MeshStandardMaterial({
+      color: c, roughness: 0.6, metalness: 0.05,
+      emissive: c, emissiveIntensity: 0.12
+    }));
+    const coreMat = new THREE.MeshStandardMaterial({ color: 0xffe680, roughness: 0.5 });
+    // No world-curve shader here — like the idol, this rides with the tractor.
+
+    const addFlower = (x, y, z, s, mi) => {
+      const petal = new THREE.Mesh(petalGeom, mats[mi % mats.length]);
+      petal.scale.setScalar(s);
+      petal.position.set(x, y, z);
+      petal.castShadow = true;
+      group.add(petal);
+      const core = new THREE.Mesh(coreGeom, coreMat);
+      core.scale.setScalar(s * 0.9);
+      core.position.set(x, y, z);
+      group.add(core);
+    };
+
+    // ---- 3D Banana Leaves backdrop (rear and sides of Lord Ganesha on tractor) ----
+    if (leafModel) {
+      // Bottom stems anchored strictly inside the trolley bed (|x| <= 0.36, behind & beside idol)
+      const leafConfigs = [
+        // Left side leaf (tucked inside trolley, curving out higher up)
+        { x: -0.36, y: idolHeight * 0.025, z: -0.12, rotY: -Math.PI * 0.48, rotX: -0.16, rotZ: 0.04, s: 1.25 },
+        // Left flank leaf (behind left shoulder)
+        { x: -0.32, y: idolHeight * 0.03, z: -0.32, rotY: -Math.PI * 0.70, rotX: -0.22, rotZ: 0.04, s: 1.30 },
+        // Backside left leaf (directly behind idol)
+        { x: -0.14, y: idolHeight * 0.035, z: -0.42, rotY: Math.PI * 0.90, rotX: -0.24, rotZ: 0.03, s: 1.35 },
+        // Backside right leaf (directly behind idol)
+        { x: 0.14, y: idolHeight * 0.035, z: -0.42, rotY: -Math.PI * 0.90, rotX: -0.24, rotZ: -0.03, s: 1.35 },
+        // Right flank leaf (behind right shoulder)
+        { x: 0.32, y: idolHeight * 0.03, z: -0.32, rotY: Math.PI * 0.70, rotX: -0.22, rotZ: -0.04, s: 1.30 },
+        // Right side leaf (tucked inside trolley, curving out higher up)
+        { x: 0.36, y: idolHeight * 0.025, z: -0.12, rotY: Math.PI * 0.48, rotX: -0.16, rotZ: -0.04, s: 1.25 }
+      ];
+
+      leafConfigs.forEach((cfg) => {
+        const leafWrap = new THREE.Group();
+        const leafInstance = leafModel.clone(true);
+        leafInstance.rotation.set(0, Math.PI / 2, Math.PI / 2, 'YXZ');
+        // Anchor the stem base precisely at the wrap origin (0, 0, 0)
+        leafInstance.position.set(0, -0.027, -0.099);
+        leafInstance.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = true;
+            c.receiveShadow = true;
+          }
+        });
+        leafWrap.add(leafInstance);
+
+        leafWrap.position.set(cfg.x, cfg.y, cfg.z);
+        leafWrap.rotation.set(cfg.rotX, cfg.rotY, cfg.rotZ, 'YXZ');
+        leafWrap.scale.setScalar(cfg.s);
+        group.add(leafWrap);
+      });
+    }
+
+    // ---- Full marigold garland: three draped rings around the idol ----
+    const rings = [
+      { r: 0.82, y: idolHeight * 0.05, count: 34, s: 1.2, sag: 0.07 },
+      { r: 0.72, y: idolHeight * 0.32, count: 28, s: 1.0, sag: 0.06 },
+      { r: 0.58, y: idolHeight * 0.58, count: 22, s: 0.85, sag: 0.05 }
+    ];
+    rings.forEach((ring, ri) => {
+      for (let i = 0; i < ring.count; i++) {
+        const a = (i / ring.count) * Math.PI * 2 + ri * 0.3;
+        // gentle scallop so the garland dips between attachment points
+        const dip = Math.abs(Math.sin(a * ring.count / 2)) * ring.sag;
+        addFlower(
+          Math.cos(a) * ring.r,
+          ring.y - dip,
+          Math.sin(a) * ring.r,
+          ring.s * (0.85 + (i % 3) * 0.12),
+          i + ri
+        );
+      }
+    });
+
+    // Two hanging flower strands draping down the front sides of the trolley
+    [-0.55, 0.55].forEach((sx, si) => {
+      for (let j = 0; j < 8; j++) {
+        const y = idolHeight * 0.05 - j * 0.14;
+        addFlower(sx + Math.sin(j * 0.9) * 0.04, y, 0.55, 0.9, j + si);
+      }
+    });
+
+    // A heap of loose marigolds at the idol's feet for a fresh-offering look
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.7;
+      const rr = 0.28 + (i % 4) * 0.11;
+      addFlower(Math.cos(a) * rr, idolHeight * 0.02, Math.sin(a) * rr, 1.05, i);
     }
 
     return group;
@@ -700,24 +855,78 @@ class Game3D {
     return this.createPlantProp();
   }
 
+  async loadTreeModels() {
+    // Downloaded game-ready tree GLBs (assets/environment/trees/tree_a|b|c.glb).
+    // Missing files are skipped; if none load we fall back to procedural trees.
+    this.treeTemplates = [];
+    for (const f of ['tree_a', 'tree_b', 'tree_c']) {
+      try {
+        const gltf = await this.loader.loadAsync(`assets/environment/trees/${f}.glb`);
+        const scene = gltf.scene;
+        scene.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+        const { wrap, size } = this.wrapCentered(scene);
+        this.treeTemplates.push({ wrap, height: Math.max(0.1, size.y), sizeZ: size.z });
+      } catch (e) { /* file not present — skip */ }
+    }
+  }
+
+  async loadStallModels() {
+    // Market-stall GLBs used as short sidewalk props (assets/.../buildings).
+    this.stallTemplates = [];
+    for (const f of ['bld_market', 'bld_stalls']) {
+      try {
+        const gltf = await this.loader.loadAsync(`assets/environment/buildings/${f}.glb`);
+        const scene = gltf.scene;
+        scene.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+        const { wrap, size } = this.wrapCentered(scene);
+        this.stallTemplates.push({ wrap, height: Math.max(0.1, size.y), sizeX: size.x, sizeZ: size.z });
+      } catch (e) { /* skip */ }
+    }
+  }
+
   initRoadsideProps() {
-    // Lamps and trees interleaved along the sidewalk margin (road edge 7.0,
-    // wall 8.8). NOTE: never rotate/scale these groups — the road-curve shader
-    // offsets verts in object space, so a flip or scale would push the prop onto
-    // the road while turning. Height is baked into geometry; spacing is uneven.
+    // Sidewalk props cycle lamp / tree / market-stall. Lamps use the vertex
+    // shader curve (identity transform, safe). Trees and stalls are GLB models
+    // we scale/rotate, so they're marked jsCurve and bent in JS each frame.
     this.props = [];
-    this.propSpacing = 22.0;   // slot every ~22m; lamp/tree alternate
-    this.propCount = 18;       // per side
+    this.propSpacing = 15.0;   // slot every ~15m; lamp/tree/stall cycle
+    this.propCount = 26;       // per side
     this.propPoolDepth = this.propSpacing * this.propCount;
+    const haveTrees = this.treeTemplates && this.treeTemplates.length > 0;
+    const haveStalls = this.stallTemplates && this.stallTemplates.length > 0;
 
     for (const side of [-1, 1]) {
       for (let i = 0; i < this.propCount; i++) {
-        const isTree = ((i + (side > 0 ? 1 : 0)) % 2) === 1; // alternate, offset per side
-        const prop = isTree ? this.createTreeProp() : this.createLampPostProp();
-        const curbX = isTree ? 8.1 : 7.6; // trees a touch closer to the wall
+        const kind = (i + (side > 0 ? 1 : 0)) % 3; // 0 lamp, 1 tree, 2 stall
         const jitter = (Math.random() - 0.5) * this.propSpacing * 0.5;
         const z = -i * this.propSpacing + jitter;
-        prop.position.set(side * curbX, 0, z);
+        let prop;
+
+        if (kind === 1 && haveTrees) {
+          const t = this.treeTemplates[i % this.treeTemplates.length];
+          const s = (6.5 + Math.random() * 3.0) / t.height;
+          prop = t.wrap.clone();
+          prop.scale.setScalar(s);
+          prop.rotation.y = Math.random() * Math.PI * 2;
+          const cx = side * 8.0;
+          prop.position.set(cx, 0, z);
+          prop.userData.jsCurve = true; prop.userData.baseX = cx;
+        } else if (kind === 2 && haveStalls) {
+          const t = this.stallTemplates[i % this.stallTemplates.length];
+          const s = (2.8 + Math.random() * 0.5) / t.height;
+          prop = t.wrap.clone();
+          prop.scale.setScalar(s);
+          prop.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; // face road
+          // after the 90° rotation the model's Z-extent runs along X; seat the
+          // road-facing edge at the curb (7.0) so it never spills onto the road.
+          const halfX = (t.sizeZ * s) / 2;
+          const cx = side * (7.05 + halfX);
+          prop.position.set(cx, 0, z);
+          prop.userData.jsCurve = true; prop.userData.baseX = cx;
+        } else {
+          prop = this.createLampPostProp();               // shader handles curve
+          prop.position.set(side * 7.6, 0, z);
+        }
         this.scene.add(prop);
         this.props.push(prop);
       }
@@ -730,6 +939,12 @@ class Game3D {
       if (p.position.z > camZ + 12) {
         p.position.z -= this.propPoolDepth; // keep the uniform lattice, send it far ahead
       }
+      // GLB trees are scaled/rotated, so they can't use the vertex-shader curve;
+      // bend them in JS to match the road (same formula as applyWorldCurve).
+      if (p.userData.jsCurve) {
+        const cd = Math.max(0, -(p.position.z - camZ));
+        p.position.x = p.userData.baseX + this.uCurveX.value * cd * cd;
+      }
     }
   }
 
@@ -738,14 +953,16 @@ class Game3D {
     while (this.spawnZ > playerZ - 140) {
       this.spawnZ -= (this.minSpawnInterval + Math.random() * 8);
 
-      const laneIdx = Math.floor(Math.random() * 3);
+      const laneIdx = Math.floor(Math.random() * this.lanes.length);
       const laneX = this.lanes[laneIdx];
       const isObstacle = Math.random() < 0.42;
 
       if (isObstacle) {
         // Spawn Roadblock / Flower Crate
         const obs = this.createObstacleMesh('speedbreaker');
-        obs.position.set(laneX, 0, this.spawnZ);
+        // Shift the breaker toward the outer edge so it reaches the road edge
+        // (~±7.0) while leaving a small gap at the centre line.
+        obs.position.set(laneX + Math.sign(laneX) * 1.6, 0, this.spawnZ);
         obs.userData = { lane: laneIdx, radius: 0.9, hit: false };
         this.scene.add(obs);
         this.obstacles.push(obs);
@@ -868,7 +1085,7 @@ class Game3D {
 
   moveLane(dir) {
     const nextLane = this.currentLane + dir;
-    if (nextLane >= 0 && nextLane <= 2) {
+    if (nextLane >= 0 && nextLane <= this.lanes.length - 1) {
       this.currentLane = nextLane;
       this.tractorTargetX = this.lanes[this.currentLane];
       this.tractorTilt = -dir * 0.16; // Lean into turn
@@ -894,9 +1111,9 @@ class Game3D {
     this.laddus = 0;
     this.bappaJoy = 100;
     this.speed = this.baseSpeed;
-    this.currentLane = 1;
-    this.tractorTargetX = 0;
-    this.tractorX = 0;
+    this.currentLane = 0;
+    this.tractorTargetX = this.lanes[0];
+    this.tractorX = this.lanes[0];
     this.tractorTilt = 0;
 
     // Clear old entities
@@ -948,7 +1165,7 @@ class Game3D {
     for (let i = 0; i < this.roadSegments.length; i++) {
       this.roadSegments[i].position.set(0, 0, -i * this.roadSegmentLength);
     }
-    this.camera.position.set(0, 3.4, 6.2);
+    this.camera.position.set(0, 5.6, 8.5);
     this.camera.rotation.set(0, 0, 0);
 
     document.getElementById('modal-title-3d').style.display = 'flex';
@@ -1057,33 +1274,51 @@ class Game3D {
       this.tractorX += (this.tractorTargetX - this.tractorX) * 12.0 * dt;
       this.tractorTilt += (0.0 - this.tractorTilt) * 8.0 * dt;
 
-      // Engine suspension rumble
-      const engineBob = Math.sin(time * 26) * 0.025;
-      const engineRoll = Math.sin(time * 18) * 0.015;
+      // Steady ride: keep the tractor mostly planted, just a faint engine vibration.
+      const speedN = this.speed / this.maxSpeed;
+      const bobAmp = 0.006 + speedN * 0.01;
+      const engineBob = Math.sin(time * (28 + speedN * 14)) * bobAmp; // subtle fast vibration
+      const engineRoll = Math.sin(time * 20) * 0.004;
+      const processionSway = Math.sin(time * 2.1) * 0.006;   // very gentle idol sway
+      // Small settle-bump when crossing a speed breaker, damps out quickly
+      const bounce = this.wobbleTimer > 0 ? Math.sin(this.wobbleTimer * 40) * this.wobbleTimer * 0.1 : 0;
+      // Pitch: nose lifts under boost, settles otherwise
+      const targetPitch = this.isBoosting ? -0.07 : 0.0;
+      this.tractorPitch += (targetPitch - this.tractorPitch) * 6.0 * dt;
 
       this.tractor.position.x = this.tractorX;
-      this.tractor.position.y = engineBob;
-      this.tractor.rotation.z = this.tractorTilt + engineRoll;
+      this.tractor.position.y = engineBob + bounce;
+      this.tractor.rotation.z = this.tractorTilt + engineRoll + processionSway;
       this.tractor.rotation.y = -this.tractorTilt * 0.35;
+      this.tractor.rotation.x = this.tractorPitch;
 
-      // Spin Wheels
-      const wheelAngularSpeed = this.speed * 2.8;
+      // Spin Wheels (visibly faster on boost)
+      const wheelAngularSpeed = this.speed * 3.2;
       this.wheels.forEach(w => {
         w.rotation.x -= wheelAngularSpeed * dt;
       });
 
-      // 3. Steady Rear Chase Camera
-      const targetCamZ = this.tractor.position.z + 7.0;
+      // 3. Higher rear chase camera — raised & pulled back so the tall
+      // tractor+idol doesn't block the road ahead.
+      const targetCamZ = this.tractor.position.z + 8.5;
       const targetCamX = this.tractor.position.x * 0.7;
-      const targetCamY = 3.2 + (this.isBoosting ? -0.2 : 0);
+      const targetCamY = 5.6 + (this.isBoosting ? -0.3 : 0);
 
       this.camera.position.z += (targetCamZ - this.camera.position.z) * 8.0 * dt;
       this.camera.position.x += (targetCamX - this.camera.position.x) * 6.0 * dt;
       this.camera.position.y += (targetCamY - this.camera.position.y) * 6.0 * dt;
 
+      // Dynamic camera: speed/boost widens the FOV (sense of speed) and a gentle
+      // living sway shows off the 3D scene while moving.
+      const targetFov = 52 + speedN * 6 + (this.isBoosting ? 6 : 0);
+      this.camera.fov += (targetFov - this.camera.fov) * 3.0 * dt;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.x += Math.sin(time * 0.7) * 0.04;   // faint lateral sway
+      this.camera.position.y += Math.sin(time * 1.1) * 0.02;   // faint vertical sway
+
       // Look straight ahead down the avenue
       const lookTargetX = this.tractor.position.x * 0.5 + this.curveX * 1800.0;
-      this.camera.lookAt(lookTargetX, 1.6, this.tractor.position.z - 11.0);
+      this.camera.lookAt(lookTargetX, 1.2, this.tractor.position.z - 15.0);
       this.camera.rotation.z = -this.curveX * 20.0;
 
       // Move SunLight with player
@@ -1129,6 +1364,7 @@ class Game3D {
         }
       });
       this.recycleProps(this.camera.position.z);
+      this.recycleBuildings(this.camera.position.z);
 
       // 5. Spawning & Collision Detection
       this.spawnEntities(playerZ);
@@ -1164,9 +1400,11 @@ class Game3D {
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
         const obs = this.obstacles[i];
         const dz = obs.position.z - this.tractor.position.z;
-        const dx = obs.position.x - this.tractor.position.x;
+        // The breaker fills its whole half-road, so a lane match (not the
+        // shifted mesh centre) decides the hit.
+        const sameLane = obs.userData.lane === this.currentLane;
 
-        if (Math.abs(dz) < 1.6 && Math.abs(dx) < 1.3 && !obs.userData.hit) {
+        if (Math.abs(dz) < 1.6 && sameLane && !obs.userData.hit) {
           obs.userData.hit = true;
           this.wobbleHit();
         }

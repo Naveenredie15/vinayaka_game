@@ -10,11 +10,11 @@ Open the site and play — your best festival score is saved in your browser. No
 
 ### 1. 🚜 3D Tractor Yatra (Active Mode)
 An endless 3D third-person runner inspired by festival processions:
-- **Vehicle**: 3D Tractor carrying Lord Ganesha, decorated with yellow-orange marigold garlands and saffron Om flags.
-- **Environment**: A wide 17-meter festive avenue (`street_wide.glb`) with stone pavers, streetlamps, flower crates, and traditional facades.
+- **Vehicle**: A real 3D **tractor + trolley** carrying a Lord Ganesha idol on the bed.
+- **Environment**: A festive **2-lane** avenue lined with **3D buildings** (shops, cinema, inn, houses), roadside **trees, ornate street lamps, and market stalls**, a paved sidewalk, and a bright **cloud sky**.
 - **Gameplay**:
-  - **3 Lanes**: Dodge roadblocks and flower crates across the wide street.
-  - **Collectibles**: Collect spinning golden laddus/modaks for festival points.
+  - **2 Lanes**: Switch left/right to dodge **speed breakers** on the road.
+  - **Collectibles**: Collect spinning **boondi laddus** for festival points.
   - **Bappa Joy Meter**: Collisions wobble the tractor and drain joy; laddus restore joy.
   - **Boost**: Hit `Space` or `W` for a celebration speed burst.
 
@@ -36,7 +36,7 @@ npm start
 Then open **http://localhost:8080**.
 
 ### Controls:
-- **Steer Left / Right**: `←` / `→` or `A` / `D`
+- **Switch Lane (Left / Right)**: `←` / `→` or `A` / `D`
 - **Speed Boost**: `Space` or `↑` / `W`
 - **Audio Toggle**: Click 🔊 button (synthesized Web Audio, zero external sound files)
 - **Mobile**: Touch screen buttons (`◀`, `🚀 BOOST`, `▶`) or swipe left/right
@@ -49,7 +49,7 @@ Then open **http://localhost:8080**.
 |-----------|--------|
 | **3D Rendering** | Three.js (WebGL, PBR materials, shadows, camera follow) |
 | **2D Rendering** | HTML5 `<canvas>` 2D |
-| **3D Modeling & Pipeline** | Blender 5.x headless Python CLI (`create_wide_street.py`, `create_tractor_3d.py`) |
+| **3D Modeling & Pipeline** | Downloaded CC GLB models + Blender 5.x headless Python (`build_all_street_blocks.py`, `process_idol.py`) |
 | **3D Formats** | glTF 2.0 binary (`.glb`) + Blender source (`.blend`) |
 | **Image Tooling** | Python (Poetry, Pillow, NumPy) + Apple Vision ML (`lift_subject.swift`) |
 | **Audio** | Procedural Web Audio API synthesizer (`audio.js`) |
@@ -73,28 +73,46 @@ vinayaka_game/
 │   │   ├── utils/                     Three.js buffer geometry utilities
 │   │   └── [act1-4, art, world].js    2D narrative game modules
 │   └── assets/
-│       ├── environment/               street_wide.glb, street_corridor.glb
-│       └── characters/                tractor_3d.glb, ganesha_palanquin_3d.glb
+│       ├── environment/               street_*.glb road blocks,
+│       │   ├── buildings/             side buildings + market stalls (bld_*.glb)
+│       │   └── trees/                 roadside trees (tree_*.glb)
+│       ├── characters/                tractor_new.glb, ganesha.glb
+│       └── images/                    facade_L/R textures, sky_clouds.png, HUD art
 │
-└── building_images/                   3D & 2D Asset Generation Pipeline (Poetry)
-    ├── pyproject.toml                 Python dependencies (Pillow, numpy)
-    ├── create_wide_street.py          Generates wide 3D street corridor from 2D art
-    ├── create_tractor_3d.py           Generates 3D tractor + Ganesha from chroma art
-    ├── build_rear_ganesha_3d.py       Generates 3D palanquin rear runner model
-    └── lift_subject.swift             Apple Vision neural foreground extractor
+└── building_images/                   Asset prep pipeline (Python venv + Blender)
+    ├── build_all_street_blocks.py     Builds 4 road blocks from processed facades
+    ├── process_facades.py             Crop road / sky-fade / normal-map facades
+    ├── chroma_key_sky.py              Green-screen sky → transparent cloud PNG
+    └── process_idol.py                Strip the idol's stone base, reseat it
 ```
 
 ---
 
-## 🎨 Asset Pipeline (2D to 3D)
+## 🙏 Credits
 
-To regenerate or adjust 3D models using Blender:
+Third-party 3D models (CC-BY / CC0), used with thanks:
+- **Roadside tree** — Quaternius (Poly Pizza)
+- **Buildings** — Kay Lousberg, Poly by Google, Quaternius
+- **Tractor + trailer** — Mehdi Shahsavan (Sketchfab)
+- **Ganesha idol** — 3D Zephyr photoscan (Sketchfab)
+
+---
+
+## 🎨 Asset Pipeline
+
+The 3D scene combines downloaded game-ready GLBs (buildings, trees, tractor, idol) with a few generators/processors:
 
 ```bash
-# Generate the wide 3D street corridor
-/Applications/Blender.app/Contents/MacOS/Blender --background --python building_images/create_wide_street.py
+# Rebuild the road blocks (road floor + set-back, hidden facade walls)
+/Applications/Blender.app/Contents/MacOS/Blender --background --python building_images/build_all_street_blocks.py
 
-# Generate the 3D tractor vehicle model
-/Applications/Blender.app/Contents/MacOS/Blender --background --python building_images/create_tractor_3d.py
+# Pre-process the facade wall images (crop road, fade top to sky, normal maps)
+building_images/.venv/bin/python building_images/process_facades.py
+
+# Chroma-key the green-screen sky into a transparent cloud PNG
+building_images/.venv/bin/python building_images/chroma_key_sky.py
+
+# Strip the stone base off the Ganesha idol GLB
+/Applications/Blender.app/Contents/MacOS/Blender --background --python building_images/process_idol.py
 ```
-Models are automatically exported to `game/assets/` as optimized `.glb` files ready for the web.
+Downloaded models are decimated / texture-downscaled as needed to keep the web build light.
