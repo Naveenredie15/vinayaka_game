@@ -172,9 +172,10 @@ kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-r
   display:flex;align-items:center;gap:4px}
 .hint-desc{color:#ebdcf9;font-size:clamp(10.5px,2.6vw,12px);text-align:right}
 
-/* Open Source 3D Models Notice */
-.modal-disclaimer{font-size:clamp(9.5px,2.5vw,11px);color:rgba(220,205,240,0.65);line-height:1.4;
-  margin-top:clamp(8px,1.5vh,12px);font-style:italic}
+/* Open Source 3D Models Notice (Tiny & subtle at bottom of screen) */
+.screen-bottom-disclaimer{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);left:0;right:0;
+  text-align:center;font-size:8px;color:rgba(255,255,255,0.28);letter-spacing:.02em;pointer-events:none;
+  z-index:2;padding:0 12px;user-select:none;-webkit-user-select:none}
 
 /* Mobile On-Screen Controls */
 #mobile-controls-3d{position:fixed;bottom:20px;left:16px;right:16px;display:none;
@@ -215,7 +216,6 @@ kbd{background:#2c1c50;border:1px solid #4a3a72;border-bottom-width:3px;border-r
   .hint-label{font-size:10.5px}
   .hint-desc{font-size:10px}
   .btn{padding:10px 14px;font-size:14px}
-  .modal-disclaimer{margin-top:6px;font-size:9.5px}
 }
 
 /* Very narrow phones (< 380px) */
