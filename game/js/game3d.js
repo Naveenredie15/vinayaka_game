@@ -87,7 +87,10 @@ class Game3D {
     this.clock = new THREE.Clock();
 
     this.initLights();
+    this.initSky();
+    this.initGroundFill();
     this.initParticles();
+    this.initRoadsideProps();
     this.initUI();
     this.setupEvents();
     this.loadAssets();
@@ -116,6 +119,42 @@ class Game3D {
     this.sunLight.shadow.camera.top = 15;
     this.sunLight.shadow.camera.bottom = -15;
     this.scene.add(this.sunLight);
+  }
+
+  initSky() {
+    // Cloud sky — extracted from the green-screen image (transparent PNG).
+    // A large cylindrical band wraps the horizon; the blue background shows
+    // through the transparent (keyed-out) areas.
+    const tex = new THREE.TextureLoader().load('images/sky_clouds.png');
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.repeat.set(3, 1); // repeat cloud band around the ring
+
+    const geom = new THREE.CylinderGeometry(300, 300, 260, 48, 1, true);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.BackSide
+    });
+    this.sky = new THREE.Mesh(geom, mat);
+    this.sky.position.y = 70; // lift so clouds sit above the rooftops
+    this.sky.renderOrder = -1;
+    this.scene.add(this.sky);
+  }
+
+  initGroundFill() {
+    // Wide ground plane beneath the road to fill the void beside the curbs
+    // (between the road edge and the buildings). Follows the camera.
+    const mat = new THREE.MeshStandardMaterial({ color: 0xbfa079, roughness: 1.0 });
+    const geom = new THREE.PlaneGeometry(90, 500);
+    this.groundFill = new THREE.Mesh(geom, mat);
+    this.groundFill.rotation.x = -Math.PI / 2;
+    this.groundFill.position.y = -0.06; // just below the road so the road wins
+    this.groundFill.receiveShadow = true;
+    this.scene.add(this.groundFill);
   }
 
   initParticles() {
@@ -293,6 +332,65 @@ class Game3D {
   }
 
   // -------------------------------------------------------------
+  // Roadside Buildings (real 3D geometry lining the avenue)
+  // -------------------------------------------------------------
+  async loadBuildings() {
+    const files = ['house_a', 'house_b', 'house_c', 'house_d', 'house_e', 'house_f'];
+    const targetHeight = 7.0; // scale every house to a consistent street height
+    this.buildingTemplates = [];
+
+    for (const f of files) {
+      const gltf = await this.loader.loadAsync(`assets/environment/buildings/${f}.glb`);
+      const scene = gltf.scene;
+      scene.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (child.material) this.applyWorldCurve(child.material);
+        }
+      });
+      // measure and normalise height
+      const box = new THREE.Box3().setFromObject(scene);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const scale = targetHeight / Math.max(0.1, size.y);
+      this.buildingTemplates.push({ scene, scale, depth: Math.max(size.x, size.z) * scale });
+    }
+  }
+
+  initBuildingRows() {
+    if (!this.buildingTemplates || !this.buildingTemplates.length) return;
+    this.buildings = [];
+    this.buildingSpacing = 8.5;
+    this.buildingCount = 26;             // per side
+    this.buildingPoolDepth = this.buildingSpacing * this.buildingCount;
+    const roadEdge = 7.0;
+
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < this.buildingCount; i++) {
+        const t = this.buildingTemplates[(i + (side > 0 ? 3 : 0)) % this.buildingTemplates.length];
+        const inst = t.scene.clone();
+        inst.scale.setScalar(t.scale);
+        // seat the inner face just outside the road edge
+        const cx = roadEdge + t.depth * 0.5 + 0.3;
+        inst.position.set(side * cx, 0, -i * this.buildingSpacing);
+        // present a face to the street; mirror the two sides
+        inst.rotation.y = (side < 0 ? -1 : 1) * Math.PI / 2;
+        this.scene.add(inst);
+        this.buildings.push(inst);
+      }
+    }
+  }
+
+  recycleBuildings(camZ) {
+    if (!this.buildings) return;
+    for (const b of this.buildings) {
+      if (b.position.z > camZ + 15) {
+        b.position.z -= this.buildingPoolDepth; // keep the lattice, send far ahead
+      }
+    }
+  }
+
+  // -------------------------------------------------------------
   // Collectibles & Obstacles Spawner
   // -------------------------------------------------------------
   createModakMesh() {
@@ -446,6 +544,193 @@ class Game3D {
     }
 
     return group;
+  }
+
+  // -------------------------------------------------------------
+  // Roadside 3D Props — real geometry lining the curbs for depth
+  // -------------------------------------------------------------
+  createLampPostProp() {
+    // Ornate Victorian-style festival street lamp. Built tall in geometry —
+    // never via group scale (that would multiply the road-curve shader offset).
+    const group = new THREE.Group();
+    const metal = new THREE.MeshStandardMaterial({ color: 0x22201d, roughness: 0.38, metalness: 0.85 });
+    this.applyWorldCurve(metal);
+
+    // stepped decorative base
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.7, 14), metal);
+    base.position.y = 0.35; base.castShadow = true; group.add(base);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.07, 8, 16), metal);
+    collar.rotation.x = Math.PI / 2; collar.position.y = 0.78; group.add(collar);
+
+    // tapered fluted pole
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 6.3, 14), metal);
+    pole.position.y = 3.9; pole.castShadow = true; group.add(pole);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.05, 8, 16), metal);
+    ring.rotation.x = Math.PI / 2; ring.position.y = 6.9; group.add(ring);
+
+    // scroll bracket + hexagonal lantern head
+    const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.12, 0.4, 8), metal);
+    shoulder.position.y = 7.2; group.add(shoulder);
+    const lanternFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 1.1, 6), metal);
+    lanternFrame.position.y = 7.95; lanternFrame.castShadow = true; group.add(lanternFrame);
+
+    // warm glowing glass inside the lantern
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xfff0c2, emissive: 0xffb84d, emissiveIntensity: 2.2, roughness: 0.3, transparent: true, opacity: 0.92
+    });
+    this.applyWorldCurve(glassMat);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.95, 6), glassMat);
+    glass.position.y = 7.95; group.add(glass);
+
+    // pointed roof + finial
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.55, 6), metal);
+    roof.position.y = 8.75; group.add(roof);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), metal);
+    finial.position.y = 9.1; group.add(finial);
+
+    // --- flower decor beside the lamp ---
+    const terracotta = new THREE.MeshStandardMaterial({ color: 0xb5642e, roughness: 0.85 });
+    this.applyWorldCurve(terracotta);
+    const marigold = [0xffa500, 0xffd21a, 0xff5a1e, 0xffb733];
+    for (const s of [-1, 1]) {
+      // terracotta pot flanking the base
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.4, 10), terracotta);
+      pot.position.set(s * 0.62, 0.2, 0); pot.castShadow = true; group.add(pot);
+      // marigold heap in the pot
+      for (let k = 0; k < 7; k++) {
+        const m = new THREE.MeshStandardMaterial({ color: marigold[(k + (s > 0 ? 1 : 0)) % marigold.length], roughness: 0.6 });
+        this.applyWorldCurve(m);
+        const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.1 + (k % 2) * 0.03, 7, 6), m);
+        bloom.position.set(s * 0.62 + ((k % 3) - 1) * 0.12, 0.46 + (k % 3) * 0.05, ((k % 3) - 1) * 0.12);
+        group.add(bloom);
+      }
+    }
+    // marigold garland draped between the two pots
+    const garlandMat = new THREE.MeshStandardMaterial({ color: 0xff9a1e, roughness: 0.6 });
+    this.applyWorldCurve(garlandMat);
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      const gx = -0.62 + t * 1.24;
+      const gy = 0.5 - Math.sin(t * Math.PI) * 0.28; // shallow drape
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), garlandMat);
+      bead.position.set(gx, gy, 0.16);
+      group.add(bead);
+    }
+
+    return group;
+  }
+
+  createTreeProp() {
+    // Low-poly but natural tree with a fluted trunk and layered canopy.
+    const group = new THREE.Group();
+    const bark = new THREE.MeshStandardMaterial({ color: 0x5b3a24, roughness: 0.95 });
+    this.applyWorldCurve(bark);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 3.4, 9), bark);
+    trunk.position.y = 1.7; trunk.castShadow = true; group.add(trunk);
+    // a couple of angled branches
+    for (const s of [-1, 1]) {
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.4, 6), bark);
+      br.position.set(s * 0.35, 3.0, 0);
+      br.rotation.z = s * 0.7; group.add(br);
+    }
+
+    // layered canopy clusters (varied greens, flat-shaded for a leafy read)
+    const greens = [0x3c7a30, 0x4f9a3c, 0x356b2b, 0x5fa847];
+    const clusters = [
+      [0, 4.7, 0, 1.9], [0.9, 4.3, 0.4, 1.35], [-0.8, 4.4, -0.5, 1.4],
+      [0.35, 5.5, -0.3, 1.4], [-0.4, 5.3, 0.6, 1.25], [0.1, 6.1, 0.1, 1.1]
+    ];
+    clusters.forEach((c, i) => {
+      const mat = new THREE.MeshStandardMaterial({ color: greens[i % greens.length], roughness: 0.85, flatShading: true });
+      this.applyWorldCurve(mat);
+      const foliage = new THREE.Mesh(new THREE.IcosahedronGeometry(c[3], 1), mat);
+      foliage.position.set(c[0], c[1], c[2]);
+      foliage.castShadow = true; group.add(foliage);
+    });
+
+    return group;
+  }
+
+  createCrateProp() {
+    const group = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({ color: 0x9a6733, roughness: 0.85 });
+    this.applyWorldCurve(wood);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), wood);
+    box.position.y = 0.5; box.castShadow = true; box.receiveShadow = true; group.add(box);
+
+    // heap of marigold blooms
+    const palette = [0xffa500, 0xffd21a, 0xff5522, 0xfff2b0];
+    for (let i = 0; i < 10; i++) {
+      const c = palette[i % palette.length];
+      const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
+      this.applyWorldCurve(m);
+      const s = 0.16 + (i % 3) * 0.05;
+      const bloom = new THREE.Mesh(new THREE.SphereGeometry(s, 7, 6), m);
+      bloom.position.set((i % 4 - 1.5) * 0.28, 1.05 + ((i * 37) % 5) * 0.04, ((i % 3) - 1) * 0.28);
+      bloom.castShadow = true; group.add(bloom);
+    }
+    return group;
+  }
+
+  createPlantProp() {
+    const group = new THREE.Group();
+    const pot = new THREE.MeshStandardMaterial({ color: 0xb5642e, roughness: 0.8 });
+    this.applyWorldCurve(pot);
+    const potMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.7, 12), pot);
+    potMesh.position.y = 0.35; potMesh.castShadow = true; group.add(potMesh);
+
+    // banana-style leaf blades fanning up
+    const leaf = new THREE.MeshStandardMaterial({ color: 0x3f8f37, roughness: 0.7, side: THREE.DoubleSide });
+    this.applyWorldCurve(leaf);
+    for (let i = 0; i < 6; i++) {
+      const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 2.1), leaf);
+      const ang = (i / 6) * Math.PI * 2;
+      blade.position.set(Math.cos(ang) * 0.15, 1.5, Math.sin(ang) * 0.15);
+      blade.rotation.set(0.35 * Math.cos(ang), ang, 0.35 * Math.sin(ang));
+      blade.castShadow = true; group.add(blade);
+    }
+    return group;
+  }
+
+  makeRoadsideProp(idx) {
+    const t = idx % 3;
+    if (t === 0) return this.createLampPostProp();
+    if (t === 1) return this.createCrateProp();
+    return this.createPlantProp();
+  }
+
+  initRoadsideProps() {
+    // Lamps and trees interleaved along the sidewalk margin (road edge 7.0,
+    // wall 8.8). NOTE: never rotate/scale these groups — the road-curve shader
+    // offsets verts in object space, so a flip or scale would push the prop onto
+    // the road while turning. Height is baked into geometry; spacing is uneven.
+    this.props = [];
+    this.propSpacing = 22.0;   // slot every ~22m; lamp/tree alternate
+    this.propCount = 18;       // per side
+    this.propPoolDepth = this.propSpacing * this.propCount;
+
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < this.propCount; i++) {
+        const isTree = ((i + (side > 0 ? 1 : 0)) % 2) === 1; // alternate, offset per side
+        const prop = isTree ? this.createTreeProp() : this.createLampPostProp();
+        const curbX = isTree ? 8.1 : 7.6; // trees a touch closer to the wall
+        const jitter = (Math.random() - 0.5) * this.propSpacing * 0.5;
+        const z = -i * this.propSpacing + jitter;
+        prop.position.set(side * curbX, 0, z);
+        this.scene.add(prop);
+        this.props.push(prop);
+      }
+    }
+  }
+
+  recycleProps(camZ) {
+    if (!this.props) return;
+    for (const p of this.props) {
+      if (p.position.z > camZ + 12) {
+        p.position.z -= this.propPoolDepth; // keep the uniform lattice, send it far ahead
+      }
+    }
   }
 
   spawnEntities(playerZ) {
@@ -843,6 +1128,7 @@ class Game3D {
           seg.position.z = minZ - this.roadSegmentLength;
         }
       });
+      this.recycleProps(this.camera.position.z);
 
       // 5. Spawning & Collision Detection
       this.spawnEntities(playerZ);
@@ -913,6 +1199,18 @@ class Game3D {
       if (this.tractor) {
         this.tractor.position.y = Math.sin(time * 3) * 0.04;
       }
+    }
+
+    // Keep the cloud sky centred on the camera so it stays in the distance,
+    // and drift it slowly for a living sky.
+    if (this.sky) {
+      this.sky.position.x = this.camera.position.x;
+      this.sky.position.z = this.camera.position.z;
+      if (this.sky.material.map) this.sky.material.map.offset.x = time * 0.005;
+    }
+    if (this.groundFill) {
+      this.groundFill.position.x = this.camera.position.x;
+      this.groundFill.position.z = this.camera.position.z - 180;
     }
 
     this.renderer.render(this.scene, this.camera);
