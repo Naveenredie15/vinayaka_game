@@ -18,7 +18,9 @@ CURVES_DIR = os.path.join(IMG_DIR, "curves")
 OUT_DIR = os.path.join(BASE_DIR, "game/assets/environment")
 
 ROAD_W = 14.0
-HALF_W = ROAD_W / 2.0  # 7.0m
+HALF_W = ROAD_W / 2.0  # 7.0m — road floor half-width
+WALL_GAP = 1.8         # sidewalk margin between road edge and the walls
+WALL_HALF = HALF_W + WALL_GAP  # 8.8m — walls set back from the road
 SEG_LEN = 40.0
 WALL_H_TALL = 10.0
 WALL_H_BALUSTRADE = 2.4
@@ -67,7 +69,9 @@ def create_subdivided_plane(name, x_min, x_max, steps_x, y_min, y_max, steps_y, 
     return obj
 
 
-def create_subdivided_wall(name, x_pos, y_min, y_max, steps_y, z_min, z_max, steps_z, normal_dir=+1, u_rep=2.0, v_rep=1.0):
+def create_subdivided_wall(name, x_pos, y_min, y_max, steps_y, z_min, z_max, steps_z, normal_dir=+1, u_rep=2.0, v_rep=1.0, v_start=0.0):
+    # v_start crops the bottom of the facade image (the road/pavement strip) so
+    # ground level starts just above it — the crates/curb sit at street level.
     mesh = bpy.data.meshes.new(name + "Mesh")
     obj = bpy.data.objects.new(name, mesh)
 
@@ -99,8 +103,8 @@ def create_subdivided_wall(name, x_pos, y_min, y_max, steps_y, z_min, z_max, ste
         u_low = (j / steps_y) * u_rep
         u_high = ((j + 1) / steps_y) * u_rep
         for k in range(steps_z):
-            v_low = (k / steps_z) * v_rep
-            v_high = ((k + 1) / steps_z) * v_rep
+            v_low = v_start + (k / steps_z) * (v_rep - v_start)
+            v_high = v_start + ((k + 1) / steps_z) * (v_rep - v_start)
             if normal_dir > 0:
                 uv_layer.data[idx + 0].uv = (u_low, v_low)
                 uv_layer.data[idx + 1].uv = (u_high, v_low)
@@ -116,7 +120,7 @@ def create_subdivided_wall(name, x_pos, y_min, y_max, steps_y, z_min, z_max, ste
     return obj
 
 
-def create_material(name, img_path, roughness=0.8, emissive=0.15):
+def create_material(name, img_path, roughness=0.8, emissive=0.15, nrm_path=None):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -132,10 +136,28 @@ def create_material(name, img_path, roughness=0.8, emissive=0.15):
             if "Emission Color" in bsdf.inputs:
                 links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
                 bsdf.inputs["Emission Strength"].default_value = emissive
+        # Normal map for surface relief (windows, ledges, garlands catch light)
+        if nrm_path and os.path.exists(nrm_path):
+            ntex = nodes.new("ShaderNodeTexImage")
+            ntex.image = bpy.data.images.load(nrm_path)
+            ntex.image.colorspace_settings.name = "Non-Color"
+            ntex.extension = 'REPEAT'
+            nmap = nodes.new("ShaderNodeNormalMap")
+            nmap.inputs["Strength"].default_value = 1.0
+            links.new(ntex.outputs["Color"], nmap.inputs["Color"])
+            links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
-def build_block(block_name, road_img, left_img, right_img, left_h, right_h, left_u_rep=2.0, right_u_rep=2.0):
+def _nrm(img_path):
+    """Sibling normal map: foo_proc.png -> foo_nrm.png."""
+    if img_path.endswith("_proc.png"):
+        cand = img_path[:-len("_proc.png")] + "_nrm.png"
+        return cand if os.path.exists(cand) else None
+    return None
+
+
+def build_block(block_name, road_img, left_img, right_img, left_h, right_h, left_u_rep=2.0, right_u_rep=2.0, left_v_start=0.0, right_v_start=0.0):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
@@ -147,15 +169,15 @@ def build_block(block_name, road_img, left_img, right_img, left_h, right_h, left
 
     # 2. Left Wall / Balustrade (X = -HALF_W, facing +X)
     steps_z_l = max(2, int(left_h / 2.0))
-    left_obj = create_subdivided_wall(f"LeftWall_{block_name}", -HALF_W, 0.0, SEG_LEN, SEG_STEPS_Y, 0.0, left_h, steps_z_l, normal_dir=+1, u_rep=left_u_rep, v_rep=1.0)
-    mat_l = create_material(f"M_Left_{block_name}", left_img, roughness=0.75, emissive=0.15)
+    left_obj = create_subdivided_wall(f"LeftWall_{block_name}", -WALL_HALF, 0.0, SEG_LEN, SEG_STEPS_Y, 0.0, left_h, steps_z_l, normal_dir=+1, u_rep=left_u_rep, v_rep=1.0, v_start=left_v_start)
+    mat_l = create_material(f"M_Left_{block_name}", left_img, roughness=0.8, emissive=0.08, nrm_path=_nrm(left_img))
     left_obj.data.materials.append(mat_l)
     scene.collection.objects.link(left_obj)
 
     # 3. Right Wall / Balustrade (X = +HALF_W, facing -X)
     steps_z_r = max(2, int(right_h / 2.0))
-    right_obj = create_subdivided_wall(f"RightWall_{block_name}", HALF_W, 0.0, SEG_LEN, SEG_STEPS_Y, 0.0, right_h, steps_z_r, normal_dir=-1, u_rep=right_u_rep, v_rep=1.0)
-    mat_r = create_material(f"M_Right_{block_name}", right_img, roughness=0.75, emissive=0.15)
+    right_obj = create_subdivided_wall(f"RightWall_{block_name}", WALL_HALF, 0.0, SEG_LEN, SEG_STEPS_Y, 0.0, right_h, steps_z_r, normal_dir=-1, u_rep=right_u_rep, v_rep=1.0, v_start=right_v_start)
+    mat_r = create_material(f"M_Right_{block_name}", right_img, roughness=0.8, emissive=0.08, nrm_path=_nrm(right_img))
     right_obj.data.materials.append(mat_r)
     scene.collection.objects.link(right_obj)
 
@@ -170,6 +192,7 @@ def build_block(block_name, road_img, left_img, right_img, left_h, right_h, left
         export_format="GLB",
         use_selection=False,
         export_apply=True,
+        export_tangents=True,
         export_image_format="AUTO"
     )
     print(f"Exported {block_name}: {glb_path}")
@@ -178,27 +201,21 @@ def build_block(block_name, road_img, left_img, right_img, left_h, right_h, left
 def main():
     road_a = os.path.join(IMG_DIR, "road_pavers_seamless.png")
     road_b = os.path.join(IMG_DIR, "road_pavers_seamless_b.png")
-    facade_l_a = os.path.join(IMG_DIR, "facade_left.png")
-    facade_r_a = os.path.join(IMG_DIR, "facade_right.png")
-    facade_l_b = os.path.join(IMG_DIR, "facade_left_b.png")
-    facade_r_b = os.path.join(IMG_DIR, "facade_right_b.png")
 
-    vista_l = os.path.join(CURVES_DIR, "vista_left_full.png")
-    vista_r = os.path.join(CURVES_DIR, "vista_right_full.png")
-    facade_curve_r = os.path.join(CURVES_DIR, "facade_r_curve.png")
-    facade_curve_l = os.path.join(CURVES_DIR, "facade_l_curve.png")
+    # Pre-processed facades (build via building_images/process_facades.py):
+    # road band cropped off, top faded into the sky, contact-shadow baked at the
+    # base, plus a sibling *_nrm.png normal map for real surface relief.
+    # The curve-specific images were road-heavy street scenes, so all blocks use
+    # these clean straight facades, mixed for variety.
+    # Portrait market-street image (#17, road kept): facade_L on the left walls,
+    # a mirrored copy (facade_R) on the right so shops face the right way.
+    # Portrait aspect -> tile twice per 40m block (u_rep=2).
+    facade_left = os.path.join(IMG_DIR, "facade_L_proc.png")
+    facade_right = os.path.join(IMG_DIR, "facade_R_proc.png")
 
-    # 1. street_wide (Block A)
-    build_block("street_wide", road_a, facade_l_a, facade_r_a, WALL_H_TALL, WALL_H_TALL, 2.0, 2.0)
-
-    # 2. street_block_b (Block B)
-    build_block("street_block_b", road_b, facade_l_b, facade_r_b, WALL_H_TALL, WALL_H_TALL, 2.0, 2.0)
-
-    # 3. street_curve_l (Left Curve Block - Uniform 10m height)
-    build_block("street_curve_l", road_a, vista_l, facade_curve_r, WALL_H_TALL, WALL_H_TALL, 2.0, 2.0)
-
-    # 4. street_curve_r (Right Curve Block - Uniform 10m height)
-    build_block("street_curve_r", road_b, facade_curve_l, vista_r, WALL_H_TALL, WALL_H_TALL, 2.0, 2.0)
+    for name, road in (("street_wide", road_a), ("street_block_b", road_b),
+                       ("street_curve_l", road_a), ("street_curve_r", road_b)):
+        build_block(name, road, facade_left, facade_right, WALL_H_TALL, WALL_H_TALL, 2.0, 2.0)
 
 
 if __name__ == "__main__":
