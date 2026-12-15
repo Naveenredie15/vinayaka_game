@@ -4,6 +4,10 @@ A simple, colourful **Ganesh-festival adventure** web game featuring both a high
 
 Open the site and play — your best festival score is saved in your browser. No login, no backend — just **one static server**.
 
+**▶️ Play now: [vinayaka-game-six.vercel.app](https://vinayaka-game-six.vercel.app)**
+
+![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black) ![Blender](https://img.shields.io/badge/Blender-E87D0D?style=flat-square&logo=blender&logoColor=white) ![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+
 ---
 
 ## 🎮 Modes
@@ -116,3 +120,11 @@ building_images/.venv/bin/python building_images/chroma_key_sky.py
 /Applications/Blender.app/Contents/MacOS/Blender --background --python building_images/process_idol.py
 ```
 Downloaded models are decimated / texture-downscaled as needed to keep the web build light.
+
+---
+
+## 📄 License
+
+Source code is released under the [MIT License](LICENSE). Third-party 3D models keep their original licenses (see Credits) and are **not** covered by MIT — check each author's terms before reusing them.
+
+Contributions and ideas welcome — open an issue or PR. 🙏
